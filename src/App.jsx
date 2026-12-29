@@ -73,6 +73,7 @@ const EventsPage            = lazy(() => import('./pages/EventsPage'));
 const DailySummaryPage      = lazy(() => import('./pages/DailySummaryPage'));
 const OnboardingModal       = lazy(() => import('./components/onboarding/OnboardingModal'));
 const Login                = lazy(() => import('./pages/Login'));
+const OAuthConsent         = lazy(() => import('./pages/OAuthConsent'));
 const Register             = lazy(() => import('./pages/Register'));
 const ForgotPassword       = lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword        = lazy(() => import('./pages/ResetPassword'));
@@ -130,6 +131,8 @@ function AnimatedRoutes() {
             <Route path="/contact" element={<Contact />} />
             {/* Public parent feedback route — no auth required */}
             <Route path="/feedback/:bulletinId" element={<ParentFeedbackPage />} />
+            {/* MCP OAuth consent — must stay outside any auth guard */}
+            <Route path="/oauth/consent" element={<OAuthConsent />} />
 
             {/* Protected app routes */}
             <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
