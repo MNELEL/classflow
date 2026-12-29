@@ -67,7 +67,7 @@ export default function ImportPreferencesModal({ open, onClose, students, onAppl
       } else {
         // Use base44 ExtractDataFromUploadedFile for PDF, images, office docs
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+        const extracted = await base44.ai.extract({
           file_url,
           json_schema: {
             type: 'object',
@@ -98,7 +98,7 @@ export default function ImportPreferencesModal({ open, onClose, students, onAppl
 
       // Parse the text with AI
       if (extractedText) {
-        const result = await base44.integrations.Core.InvokeLLM({
+        const result = await base44.ai.invokeLLM({
           prompt: `Parse the following text and extract student names and their seating preferences.
 Text: ${extractedText.slice(0, 4000)}
 
@@ -149,7 +149,7 @@ Return a JSON array of students with their preferences extracted.`,
     try {
       // Use AI to map parsed names+preferences to actual student entities
       const studentNames = students.map(s => s.name);
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `You have a list of students in a class: ${JSON.stringify(studentNames)}.
 
 The following preferences were extracted from an uploaded file:

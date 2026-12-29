@@ -38,7 +38,7 @@ export default function StudentAIReport({ students, subject }) {
     const attendancePct = studentAttendance.length ? Math.round((presentCount / studentAttendance.length) * 100) : null;
 
     try {
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `כתוב דוח פדגוגי מקצועי ומלא בעברית עבור התלמיד הבא:
 
 שם: ${student.name}

@@ -29,7 +29,7 @@ export default function RewardIdeas({ students = [], onQuickReward }) {
   async function generate() {
     setLoading(true);
     const cat = CATEGORIES.find(c => c.id === category);
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `תן לי 8 רעיונות יצירתיים לצ'פר/לתגמל תלמידים בקטגוריה: "${cat.label} - ${cat.desc}".
       ההקשר: כיתה יסודית/חטיבה בישראל.
       פורמט: רשימה ממוספרת קצרה, כל פריט שורה אחת, כולל אמוג'י.

@@ -103,7 +103,7 @@ export default function GradeManager({ student, open, onClose }) {
     }).join('\n');
 
     try {
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `אתה יועץ חינוכי מנוסה. להלן נתוני הציונים של התלמיד ${student.name}:
 
 ${gradesSummary}

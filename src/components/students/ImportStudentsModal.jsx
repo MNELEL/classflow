@@ -51,7 +51,7 @@ function mergeData(students, preferences) {
 // ─── AI free-text parser ──────────────────────────────────────────────────────
 
 async function parseWithAI(text) {
-  const result = await base44.integrations.Core.InvokeLLM({
+  const result = await base44.ai.invokeLLM({
     prompt: `אתה מנתח רשימות כיתה בעברית. המשתמש הדביק טקסט חופשי שמכיל שמות תלמידים והעדפות ישיבה. 
 חלץ מהטקסט הבא רשימת תלמידים מסודרת עם ההעדפות שלהם.
 

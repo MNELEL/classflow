@@ -82,7 +82,7 @@ export default function GroupSeatingOptimizer({ seats, students, onApplySeats })
 
       const emptySeats = seats.filter(s => !s.student_id && !s.is_hidden && !s.is_gap && !s.is_blocked);
 
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `אתה מומחה לסידורי ישיבה. יש לך כיתה בגודל ${totalRows}×${totalCols}.
 
 מצב קבוצות נוכחי:

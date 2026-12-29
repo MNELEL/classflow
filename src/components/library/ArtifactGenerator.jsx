@@ -238,7 +238,7 @@ export default function ArtifactGenerator({ open, onClose, item }) {
       const styleProfile = await loadStyleProfile();
       const styleInstruction = buildStyleInstruction(styleProfile);
 
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `${styleInstruction ? styleInstruction + '\n\n' : ''}בהתבסס על חומר הלימוד הבא בלבד (אל תמציא מידע שאינו בחומר):
 כותרת: ${item.title}
 נושא: ${item.subject || item.category || ''}

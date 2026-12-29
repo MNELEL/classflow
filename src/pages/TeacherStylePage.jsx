@@ -126,7 +126,7 @@ export default function TeacherStylePage() {
         setProgressLabel(`מעלה ${file.name}...`);
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
         setProgressLabel(`מחלץ טקסט מ-${file.name}...`);
-        const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+        const extracted = await base44.ai.extract({
           file_url,
           json_schema: {
             type: 'object',

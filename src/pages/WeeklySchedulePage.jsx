@@ -17,6 +17,7 @@ import { enqueueWrite, isOnline } from '@/lib/offlineQueue';
 import SmartBellTimer from '@/components/schedule/SmartBellTimer';
 import { MobileSelect, SelectItem } from '@/components/ui/MobileSelect';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
+import { useAuth } from '@/lib/AuthContext';
 import PullToRefreshIndicator from '@/components/ui/PullToRefreshIndicator';
 
 const DAYS = [
@@ -195,6 +196,8 @@ export default function WeeklySchedulePage() {
   const { selectedDate, setSelectedDate } = useSelectedDate();
   const [addDialog, setAddDialog] = useState({ open: false, day: null, hour: null });
   const [syncing, setSyncing] = useState(false);
+  // Syncing writes to the institution's shared Google Calendar — admin only.
+  const { user } = useAuth();
   const [mobileDay, setMobileDay] = useState(() => {
     const d = new Date().getDay();
     return d > 5 ? 0 : d; // Sunday–Friday = 0–5; Saturday → Sunday
@@ -427,9 +430,11 @@ export default function WeeklySchedulePage() {
               <p className="text-xs text-muted-foreground">{weekLabel} · {totalLessons} שיעורים</p>
             </div>
             <div className="flex items-center gap-1.5">
-              <Button size="icon" variant="outline" className="h-8 w-8" aria-label="סנכרן ליומן Google" onClick={handleSyncCalendar} disabled={syncing}>
-                <CalendarPlus className={`w-4 h-4 ${syncing ? 'animate-pulse' : ''}`} />
-              </Button>
+              {user?.role === 'admin' && (
+                <Button size="icon" variant="outline" className="h-8 w-8" aria-label="סנכרן ליומן Google" onClick={handleSyncCalendar} disabled={syncing}>
+                  <CalendarPlus className={`w-4 h-4 ${syncing ? 'animate-pulse' : ''}`} />
+                </Button>
+              )}
               <Button size="sm" className="gap-1" onClick={() => setAddDialog({ open: true, day: 'sun', hour: 8 })}>
                 <Plus className="w-4 h-4" /> הוסף
               </Button>

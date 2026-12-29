@@ -70,7 +70,7 @@ export default function ReportTemplateSender({ student }) {
     setLastSent(null);
     try {
       const body = renderBody(template.body, effectiveValues);
-      await base44.integrations.Core.SendEmail({
+      await base44.ai.sendEmail({
         to: parentEmail,
         subject: template.subject ? renderBody(template.subject, effectiveValues) : template.name,
         body,

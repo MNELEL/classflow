@@ -48,7 +48,7 @@ export default function ExamScannerPage() {
       // Build student name list for context
       const studentNames = students.map(s => s.name).join(', ');
 
-      const aiResult = await base44.integrations.Core.InvokeLLM({
+      const aiResult = await base44.ai.invokeLLM({
         prompt: `אתה מורה המנתח תמונה של מבחן כתוב ביד. נתח את המבחן הסרוק ועקוב אחר הכללים הבאים:
 
 1. זהה את שם התלמיד מהכותרת / מהכיתוב בראש הדף (אם קיים)

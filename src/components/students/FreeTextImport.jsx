@@ -20,7 +20,7 @@ export default function FreeTextImport({ open, onClose, students, onUpdateStuden
     setResults(null);
     try {
       const studentNames = students.map(s => s.name);
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `אתה מנתח טקסט העדפות כיתה. נמצאים בכיתה התלמידים הבאים: ${studentNames.join(', ')}.
 
 קרא את הטקסט הבא ועדכן את ההעדפות לכל תלמיד שמוזכר:

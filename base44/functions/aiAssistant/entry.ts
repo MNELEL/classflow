@@ -68,7 +68,9 @@ Deno.serve(async (req) => {
 
     const todayISO = ctx.today;
 
-    const llmResult = await base44.integrations.Core.InvokeLLM({
+    // AI calls run with the service role: the browser never holds a credit-
+    // spending integration, and the user was already authenticated above.
+    const llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
       prompt: `אתה ה"מוח הפדגוגי" והעוזר האישי למורה במערכת ClassFlow. נתח את הפקודה הבאה והחזר פעולה מובנית או תשובה טבעית.
 
 רשימת תלמידים (ID + שם + שדות מותאמים):

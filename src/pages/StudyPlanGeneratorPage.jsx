@@ -41,7 +41,7 @@ export default function StudyPlanGeneratorPage() {
     setGenerating(true);
     setGenerated(null);
 
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `אתה מומחה פדגוגי. צור תוכנית לימודים מפורטת ומקצועית:
 
 מקצוע: ${form.subject}

@@ -49,7 +49,8 @@ Deno.serve(async (req) => {
       if (!isValid) {
         return Response.json({ error: 'קישור המשוב אינו תקין או שפג תוקפו. נא להשתמש בקישור שקיבלת מהמורה.' }, { status: 403 });
       }
-      const bulletin = await base44.asServiceRole.entities.WeeklyBulletin.get(bulletin_id);
+      const bulletin = await base44.asServiceRole.entities.WeeklyBulletin.get(bulletin_id)
+        .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
       if (!bulletin) {
         return Response.json({ error: 'Bulletin not found' }, { status: 404 });
       }
@@ -73,6 +74,16 @@ Deno.serve(async (req) => {
       const user = await base44.auth.me();
       if (!user) {
         return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      // Only the bulletin's creator (or an admin) may mint a share link: the
+      // token unlocks the bulletin's content and lets the holder post feedback.
+      const bulletin = await base44.asServiceRole.entities.WeeklyBulletin.get(bulletin_id)
+        .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      if (!bulletin) {
+        return Response.json({ error: 'Bulletin not found' }, { status: 404 });
+      }
+      if (bulletin.created_by_id !== user.id && user.role !== 'admin') {
+        return Response.json({ error: 'Forbidden' }, { status: 403 });
       }
       const shareToken = await generateBulletinToken(bulletin_id);
       const origin = req.headers.get("origin") || "";

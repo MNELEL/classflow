@@ -274,7 +274,9 @@ async function synthesizeBriefing(client, ctx, savedInsights) {
   const aiSummary = summarizeContextForAI(ctx);
   const detectedTitles = savedInsights.map(i => `- [${i.severity}] ${i.title}: ${i.description}`).join('\n');
 
-  const result = await client.integrations.Core.InvokeLLM({
+  // Service role for the credit-spending call (the caller is authenticated above).
+  const aiClient = client.asServiceRole || client;
+  const result = await aiClient.integrations.Core.InvokeLLM({
     prompt: `אתה ה"מוח הפדגוגי" של מערכת ClassFlow. קיבלת תובנות שזוהו באופן אוטומטי מהנתונים, ותקציר של מצב הכיתה. סנתז את הכל לבריף יומי אחד, ברור ואקשנביל, בעברית.
 
 תובנות שזוהו:

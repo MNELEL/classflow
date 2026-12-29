@@ -34,7 +34,7 @@ export default function LibrarySearch({ items }) {
       `📚 ${i.title} (${i.subject || 'ללא נושא'})\nסיכום: ${i.ai_summary || 'אין'}\nנקודות מפתח: ${(i.ai_key_points || []).join(', ')}`
     ).join('\n\n---\n\n');
 
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `אתה עוזר מורה חכם. השב בעברית, בצורה בהירה ומעשית.
       
 השאלה: ${question}

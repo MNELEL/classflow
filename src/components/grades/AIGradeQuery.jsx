@@ -43,7 +43,7 @@ export default function AIGradeQuery({ students, grades }) {
     }));
 
     try {
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `אתה עוזר אנליטיקה חכם למורה. ענה בעברית על שאלות על ציוני התלמידים.
 
 נתוני ציונים (${gradesContext.length} רשומות):

@@ -65,7 +65,7 @@ export default function ExternalSourceSearch() {
     const sourceLabel = SOURCES.find(s => s.value === source)?.label || source;
     const siteUrl = SOURCE_URLS[source] || '';
     const siteDesc = SOURCE_DESCRIPTIONS[source] || '';
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `חפש חומרי לימוד בנושא: "${query}" מהמקור: ${sourceLabel}${siteDesc ? ` (${siteDesc})` : ''}.
       ${siteUrl ? `אתר: ${siteUrl}` : ''}
       ${gradeLevel ? `שכבת גיל: ${gradeLevel}` : ''}
@@ -109,7 +109,7 @@ export default function ExternalSourceSearch() {
     const outLabel = OUTPUT_TYPES.find(o => o.value === outputType)?.label || outputType;
     const content = toUse.map(r => `## ${r.title}\n${r.description}\n${r.main_content}`).join('\n\n---\n\n');
 
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `בהתבסס על החומרים הבאים:
 ${content}
 

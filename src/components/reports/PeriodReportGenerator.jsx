@@ -262,7 +262,7 @@ export default function PeriodReportGenerator({ subject }) {
       topByGrades.length ? `מצטיינים לפי ציונים: ${topByGrades.join(', ')}` : '',
     ].filter(Boolean).join('\n');
 
-    const result = await base44.integrations.Core.InvokeLLM({
+    const result = await base44.ai.invokeLLM({
       prompt: `צור דוח ${periodLabel} מקצועי לכיתה עבור: ${audienceLabel}.
 
 נתונים:
@@ -353,7 +353,7 @@ ${context}
     setSendingEmail(true);
     const { full, periodLabel, audienceLabel, stats } = reportData;
     const body = `שלום,\n\nמצורף דוח ${periodLabel} לכיתה ${className || ''} עבור ${audienceLabel}.\n\n📊 נתונים עיקריים:\n• נוכחות ממוצעת: ${stats.avgAttendance ?? '—'}%\n• ממוצע ציונים: ${stats.avgGrade ?? '—'}%\n• מצטיינים: ${stats.topStudentsCount || '—'}\n\n📝 סיכום:\n${full.summary}\n\n💡 המלצות:\n${full.recommendation || '—'}\n\nנשלח מ-ClassManager Pro`;
-    await base44.integrations.Core.SendEmail({ to: emailTo, subject: `דוח ${reportData.periodLabel} — ${className || 'כיתה'} (${reportData.audienceLabel})`, body });
+    await base44.ai.sendEmail({ to: emailTo, subject: `דוח ${reportData.periodLabel} — ${className || 'כיתה'} (${reportData.audienceLabel})`, body });
     setSendingEmail(false);
     toast.success('המייל נשלח!');
     setEmailTo('');

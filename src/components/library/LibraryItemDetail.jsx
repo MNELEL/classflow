@@ -109,7 +109,7 @@ export default function LibraryItemDetail({ itemId, onClose }) {
       updateMutation.mutate({ ai_status: 'processing' });
       let text = (item.original_text || item.transcript || '').trim();
       if (!text && item.file_url && ['image', 'pdf', 'word_doc', 'presentation'].includes(item.source_type)) {
-        const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+        const extracted = await base44.ai.extract({
           file_url: item.file_url,
           json_schema: { type: 'object', properties: { full_text: { type: 'string' } } },
         });
@@ -135,7 +135,7 @@ export default function LibraryItemDetail({ itemId, onClose }) {
       }
       text = validation.cleanedText;
       const qualityNote = buildQualityNote(validation);
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `אתה מומחה חינוכי. נתח את התוכן הבא והפק סיכום, נקודות מפתח, כותרת מוצעת, תגיות וקטגוריה מוצעת. הסתמך אך ורק על התוכן המצורף — אל תמציא מידע שאינו בו.\n${qualityNote ? qualityNote + '\n' : ''}\nתוכן:\n"""\n${text.slice(0, 8000)}\n"""`,
         response_json_schema: {
           type: 'object',

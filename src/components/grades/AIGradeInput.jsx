@@ -58,7 +58,7 @@ export default function AIGradeInput({ students, grades, onGradesSaved }) {
     setIsAnalyzing(true);
     try {
       const studentNames = activeStudents.map(s => s.name).join(', ');
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `אתה מערכת ניהול ציונים. נתח את הטקסט הבא וחלץ ממנו ציוני תלמידים.
         
 רשימת תלמידים בכיתה: ${studentNames}

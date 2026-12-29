@@ -74,7 +74,7 @@ export default function SmartIngestPanel() {
       setProgress({ current: i + 1, total: files.length, fileName: file.name });
       try {
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        const aiResult = await base44.integrations.Core.InvokeLLM({
+        const aiResult = await base44.ai.invokeLLM({
           prompt: CLASSIFICATION_PROMPT(studentNames),
           response_json_schema: CLASSIFICATION_SCHEMA,
           file_urls: [file_url],

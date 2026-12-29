@@ -263,7 +263,7 @@ export default function StudentReportGenerator({ students }) {
       const attendanceRate = attendance.length ? Math.round((presentCount / attendance.length) * 100) : null;
       const doneTasks = tasks.filter(t => t.status === 'done').length;
 
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `אתה מחנך מומחה. כתוב סיכום פדגוגי אישי לדוח התקדמות של תלמיד.
 
 נתוני התלמיד:
@@ -350,7 +350,7 @@ export default function StudentReportGenerator({ students }) {
     const doneTasks = tasks.filter(t => t.status === 'done').length;
     const body = `שלום,\n\nלהלן דוח סיכום תקופתי עבור ${student.name} לתקופת ${period}:\n\n📊 ציונים: ${grades.length} רשומות${avgScore !== null ? `, ממוצע ${avgScore}%` : ''}\n✅ משימות: ${doneTasks}/${tasks.length} הושלמו\n🎓 רמה אקדמית: ${LEVEL_LABELS[student.academic_level] || '—'}\n${student.traits?.length ? `🏷️ תכונות: ${student.traits.map(t => TRAIT_LABELS[t] || t).join(', ')}\n` : ''}${student.notes ? `📝 הערות: ${student.notes}\n` : ''}\nלפרטים מלאים, ניתן לפנות ל${teacherName || 'המורה'}.\n\nבברכה,\nClassManager Pro`;
 
-    await base44.integrations.Core.SendEmail({
+    await base44.ai.sendEmail({
       to: emailTo,
       subject: `דוח תקופתי — ${student.name} (${period})`,
       body,
@@ -369,7 +369,7 @@ export default function StudentReportGenerator({ students }) {
     setIsSendingEmail(true);
     const body = `שלום,\n\nלהלן סיכום פדגוגי עבור ${student.name} לתקופת ${period}:\n\n${summaryText}\n\nבברכה,\nClassManager Pro`;
     try {
-      await base44.integrations.Core.SendEmail({
+      await base44.ai.sendEmail({
         to: emailTo,
         subject: `סיכום פדגוגי — ${student.name} (${period})`,
         body,

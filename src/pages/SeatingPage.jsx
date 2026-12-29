@@ -249,7 +249,7 @@ export default function SeatingPage() {
         const studentCustomConds = activeStudents.filter(s => s.custom_conditions).map(s => `  - ${s.name}: ${s.custom_conditions}`).join('\n');
         const customCondsSection = studentCustomConds ? `\nתנאים אישיים של תלמידים (חובה לקחת בחשבון):\n${studentCustomConds}` : '';
 
-        const result = await base44.integrations.Core.InvokeLLM({
+        const result = await base44.ai.invokeLLM({
           prompt: `אתה מערכת סידור ישיבה חכמה. יש ${activeStudents.length} תלמידים ו-${rows} שורות ו-${cols} טורים.
 
 תלמידים:

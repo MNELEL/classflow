@@ -111,7 +111,7 @@ export async function generateWeeklyBulletin(weekStartInput) {
     'כתיבה חמה, מכבדת ומתאימה לקהל חרדי/דתי. ללא לשון חולין. תשובות החזרה קצרות וברורות.',
   ].join('\n');
 
-  const result = await base44.integrations.Core.InvokeLLM({
+  const result = await base44.ai.invokeLLM({
     prompt,
     response_json_schema: BULLETIN_GEN_SCHEMA,
   });

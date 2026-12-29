@@ -84,7 +84,7 @@ export default function ShareModal({ item, type = 'library', onClose }) {
     const prompt = type === 'lesson'
       ? `כתוב הודעה קצרה ומשכנעת (עד 100 מילים) שמורה ישלח לקולגה כדי לשתף את מערך השיעור הבא:\n${baseText}\nהטון יהיה חברי ומקצועי. כתוב בעברית.`
       : `כתוב הודעה קצרה ומשכנעת (עד 80 מילים) שמורה ישלח לקולגה כדי לשתף את החומר הלימודי הבא:\n${baseText}\nהטון יהיה חברי ומקצועי. כתוב בעברית.`;
-    const result = await base44.integrations.Core.InvokeLLM({ prompt });
+    const result = await base44.ai.invokeLLM({ prompt });
     setAiText(result);
     setAiLoading(false);
   };

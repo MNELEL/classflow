@@ -50,7 +50,7 @@ function WorksheetGenerator() {
     try {
       const styleProfile = await loadStyleProfile();
       const styleInstruction = buildStyleInstruction(styleProfile);
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `${styleInstruction ? styleInstruction + '\n\n' : ''}צור דף עבודה בעברית לתלמידים בנושא המבוקש בלבד.
 מקצוע: ${form.subject}
 נושא: ${form.topic}

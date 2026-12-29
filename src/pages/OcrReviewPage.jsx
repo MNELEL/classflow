@@ -39,7 +39,7 @@ export default function OcrReviewPage() {
     if (!item?.file_url) { toast.error('אין קובץ מקור לסריקה חוזרת'); return; }
     setRescanning(true);
     try {
-      const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+      const extracted = await base44.ai.extract({
         file_url: item.file_url,
         json_schema: {
           type: 'object',

@@ -23,7 +23,7 @@ export default function ExitTicket() {
     if (!topic.trim()) return;
     setLoading(true);
     setResult('');
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `${PRESETS[preset].prompt}: "${topic}". השב בעברית, בפורמט Markdown, עם כותרות ונקודות. קצר ומעשי.`,
     });
     setResult(res);

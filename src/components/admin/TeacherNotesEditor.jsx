@@ -40,7 +40,7 @@ export default function TeacherNotesEditor({ teacher, students, tasks, grades, b
       const positiveEvents = behaviorEvents.filter(e => e.type === 'positive' || e.type === 'improvement').length;
       const negativeEvents = behaviorEvents.filter(e => e.type === 'negative' || e.type === 'concern').length;
 
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `אתה מנהל פדגוגי מומחה. כתוב סיכום סגנון הוראה למורה לקראת פגישת הערכה.
 
 פרטי המורה:

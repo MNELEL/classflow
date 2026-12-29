@@ -138,7 +138,7 @@ export default function BulletinGenerator({ subject }) {
     ].filter(Boolean).join('\n');
 
     try {
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `צור חוברת שבועית לכיתה "${className || 'כיתה'}" עבור השבוע ${startDate} עד ${endDate}.
 
 מידע על השבוע:

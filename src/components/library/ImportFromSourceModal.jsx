@@ -79,7 +79,7 @@ export default function ImportFromSourceModal({ open, onClose }) {
     setLoading(true);
     setResults([]);
 
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       model: 'gemini_3_flash',
       prompt: `חפש תכנים לימודיים באתר ${source.label} (${source.url}) בנושא: "${query}".
 סוג תוכן מבוקש: ${CONTENT_TYPES.find(c => c.value === contentType)?.label || 'כל הסוגים'}.

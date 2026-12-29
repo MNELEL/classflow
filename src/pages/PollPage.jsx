@@ -86,7 +86,7 @@ export default function PollPage() {
   async function doSuggest() {
     setAiBusy(true);
     try {
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `אתה עוזר למלמד/רב לייצר שאלת סקר כיתתי לדיון בת"ת/חיידר חרדי.
 השאלה חייבת להיות מכבדת, חינוכית, בעברית, ומתאימה לרוח יהדות התורה.
 ${cls?.name ? `שם הכיתה: ${cls.name}.` : ''} ${topic.trim() ? `נושא: ${topic.trim()}.` : 'בחר נושא מעניין לדיון כיתתי.'}

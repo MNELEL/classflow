@@ -55,7 +55,7 @@ export default function ConflictHelper({ seats, students, onApplySuggestion }) {
       const totalRows = Math.max(...seats.map(s => s.row)) + 1;
       const totalCols = Math.max(...seats.map(s => s.col)) + 1;
 
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `אתה מומחה לסידורי ישיבה בכיתה. עליך לפתור קונפליקטים בין תלמידים שיושבים בצמוד אחד לשני למרות שצריך להפריד ביניהם.
 
 גודל הכיתה: ${totalRows} שורות × ${totalCols} טורים.

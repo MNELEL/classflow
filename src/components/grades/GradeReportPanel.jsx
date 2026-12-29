@@ -74,7 +74,7 @@ export default function GradeReportPanel({ students, grades }) {
         ? `תלמיד: ${reportData.student?.name}, ממוצע כולל: ${reportData.overallAvg}%, נתוני מקצועות: ${JSON.stringify(reportData.subjectSummaries)}`
         : `מקצוע: ${reportData.subject}, ממוצע כיתה: ${reportData.classAvg}%, נתוני תלמידים: ${JSON.stringify(reportData.studentSummaries)}`;
 
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `אתה יועץ חינוכי מנוסה. כתב סיכום פדגוגי קצר (3-5 משפטים) בעברית על בסיס הנתונים הבאים:
 ${ctx}
 

@@ -15,6 +15,13 @@ export default async function(req) {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
+    // This sync reads every teacher's plans and tasks and writes/deletes events
+    // on the institution's shared Google Calendar — admin only, like the app's
+    // other cross-user maintenance functions.
+    if (user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const body = await req.json().catch(() => ({}));
 
     // Determine the target week's start (Sunday)

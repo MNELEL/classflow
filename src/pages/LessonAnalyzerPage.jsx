@@ -167,7 +167,7 @@ export default function LessonAnalyzerPage() {
         });
       } else if (option === 'full') {
         const cfg = DETAIL_LEVELS[detailLevel];
-        const analysis = await base44.integrations.Core.InvokeLLM({
+        const analysis = await base44.ai.invokeLLM({
           prompt: `אתה מומחה חינוכי. להלן תמליל שיעור בעברית:\n\n"""\n${transcript}\n"""\n\nנתח את השיעור והפק:\n1. סיכום מובנה בראשי פרקים (${cfg.sections} פרקים) — כל פרק עם כותרת וסיכום ${cfg.detail}.\n2. ${cfg.questions} שאלות חזרה לתלמידים מסוגים מגוונים (רב-ברירה, שאלה פתוחה, נכון/לא נכון). לכל שאלת רב-ברירה צרף 4 אפשרויות ותשובה נכונה.\n3. נקודות מפתח חשובות שעלו בשיעור.\n\nרמת פירוט: ${cfg.label} — ${cfg.detail}.\n\nענה בעברית בלבד.`,
           response_json_schema: {
             type: 'object',
@@ -187,7 +187,7 @@ export default function LessonAnalyzerPage() {
           ai_key_points: analysis.key_points || analysis.summary_sections?.map(s => s.heading),
         });
       } else if (option === 'summary') {
-        const analysis = await base44.integrations.Core.InvokeLLM({
+        const analysis = await base44.ai.invokeLLM({
           prompt: `אתה מומחה חינוכי. להלן תמליל שיעור בעברית:\n\n"""\n${transcript}\n"""\n\nהפק סיכום מובנה בראשי פרקים (5-7 פרקים) — כל פרק עם כותרת וסיכום מפורט עם דוגמאות, וכן נקודות מפתח חשובות. ענה בעברית בלבד.`,
           response_json_schema: {
             type: 'object',
@@ -205,7 +205,7 @@ export default function LessonAnalyzerPage() {
           ai_key_points: analysis.key_points,
         });
       } else if (option === 'questions') {
-        const analysis = await base44.integrations.Core.InvokeLLM({
+        const analysis = await base44.ai.invokeLLM({
           prompt: `אתה מומחה חינוכי. להלן תמליל שיעור בעברית:\n\n"""\n${transcript}\n"""\n\nהפק 6-8 שאלות חזרה לתלמידים מסוגים מגוונים (רב-ברירה עם 4 אפשרויות ותשובה נכונה, שאלה פתוחה, נכון/לא נכון). ענה בעברית בלבד.`,
           response_json_schema: {
             type: 'object',

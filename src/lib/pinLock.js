@@ -5,25 +5,29 @@ import { base44 } from '@/api/base44Client';
 // backend function.
 //
 // pin_enabled is cached in localStorage for synchronous isLocked() checks on
-// app load. The unlock state lives in sessionStorage so the app re-locks on a
-// fresh session but stays unlocked during navigation.
+// app load. The unlock state is held in module memory only (see below), so the
+// app re-locks on a fresh page load but stays unlocked during navigation.
 export const PIN_ENABLED_KEY = 'classflow_pin_enabled';
-const UNLOCKED_KEY = 'classflow_unlocked';
+
+// The unlock state is intentionally NOT stored in web storage: a flag that can
+// be written from the browser console would dismiss the PIN screen without the
+// PIN. Module scope survives in-app (SPA) navigation and dies on reload.
+let unlockedThisSession = false;
 
 export function isPinEnabledCached() {
   return localStorage.getItem(PIN_ENABLED_KEY) === '1';
 }
 
 export function isLocked() {
-  return isPinEnabledCached() && sessionStorage.getItem(UNLOCKED_KEY) !== '1';
+  return isPinEnabledCached() && !unlockedThisSession;
 }
 
 export function unlock() {
-  sessionStorage.setItem(UNLOCKED_KEY, '1');
+  unlockedThisSession = true;
 }
 
 export function lockNow() {
-  sessionStorage.removeItem(UNLOCKED_KEY);
+  unlockedThisSession = false;
   window.dispatchEvent(new Event('pin-lock-changed'));
 }
 
@@ -53,7 +57,7 @@ export async function setPin(pin) {
   const res = await base44.functions.invoke('pinSecurity', { action: 'set_pin', pin });
   if (res.data?.success) {
     localStorage.setItem(PIN_ENABLED_KEY, '1');
-    sessionStorage.setItem(UNLOCKED_KEY, '1');
+    unlockedThisSession = true;
     window.dispatchEvent(new Event('pin-lock-changed'));
     return true;
   }
@@ -79,7 +83,7 @@ export async function disablePin(pin) {
   const res = await base44.functions.invoke('pinSecurity', { action: 'disable_pin', pin });
   if (res.data?.success) {
     localStorage.setItem(PIN_ENABLED_KEY, '0');
-    sessionStorage.removeItem(UNLOCKED_KEY);
+    unlockedThisSession = false;
     window.dispatchEvent(new Event('pin-lock-changed'));
     return true;
   }

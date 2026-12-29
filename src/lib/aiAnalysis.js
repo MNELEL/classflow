@@ -92,7 +92,7 @@ export function buildQualityNote(validation) {
 export async function verifyArtifactGrounding({ sourceText, structuredData }) {
   if (!sourceText || !structuredData) return null;
   try {
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `אתה בודק אמינות קפדני. בדוק שכל שאלה/תשובה/טענה בחומר שנוצר נתמכת ישירות בטקסט המקור המצורף בלבד. אסור להמציא מידע שאינו בטקסט. לכל פריט שאינו נתמך — ציין את האינדקס שלו. החזר אך ורק אובייקט JSON תקין.
 
 טקסט מקור:

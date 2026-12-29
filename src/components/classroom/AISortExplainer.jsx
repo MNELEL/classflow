@@ -50,7 +50,7 @@ export default function AISortExplainer({ seats, students, open, onOpenChange })
         });
       }
 
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `אתה מומחה חינוכי המסביר סידורי ישיבה בכיתה. עבור כל תלמיד, הסבר בקצרה (משפט אחד) למה הוא יושב ליד השכנים שלו והאם המיקום מתאים לו.
 
 הנה רשימת תלמידים והשכנים שלהם:

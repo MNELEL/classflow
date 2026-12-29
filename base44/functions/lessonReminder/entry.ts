@@ -1,6 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
 // Scheduled function: runs every 5 minutes, checks for upcoming lessons and sends reminders
+// Teacher-supplied lesson text is interpolated into HTML emails sent to every
+// app user, so it must be escaped — otherwise a lesson title or notes field
+// could inject markup and links into a trusted sender's message.
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -62,14 +74,17 @@ Deno.serve(async (req) => {
         for (const user of users) {
           if (!user.email) continue;
 
-          const subject = `🔔 שיעור עוד 15 דקות: ${lesson.title}`;
+          const safeTitle = escapeHtml(lesson.title);
+          const safeSubject = escapeHtml(lesson.subject);
+          const safeNotes = escapeHtml(lesson.notes);
+          const subject = `🔔 שיעור עוד 15 דקות: ${safeTitle}`;
           const body = `
-שלום ${user.full_name || 'מורה'},
+שלום ${escapeHtml(user.full_name || 'מורה')},
 
-שיעור "${lesson.title}" מתחיל בעוד 15 דקות (בשעה ${String(lessonHour).padStart(2, '0')}:00).
+שיעור "${safeTitle}" מתחיל בעוד 15 דקות (בשעה ${String(lessonHour).padStart(2, '0')}:00).
 
-${lesson.subject ? `מקצוע: ${lesson.subject}` : ''}
-${lesson.notes ? `הערות: ${lesson.notes}` : ''}
+${safeSubject ? `מקצוע: ${safeSubject}` : ''}
+${safeNotes ? `הערות: ${safeNotes}` : ''}
 
 היכנס למערכת כדי לצפות בחומרי השיעור:
 https://classflow.base44.app/library

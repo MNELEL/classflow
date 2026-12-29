@@ -84,7 +84,7 @@ async function decodeAudioBuffer(file, fileUrl) {
 export async function transcribeAudioFile({ file, fileUrl, fileSize, onProgress }) {
   if (!fileSize || fileSize <= TRANSCRIBE_MAX_BYTES) {
     onProgress?.({ phase: 'transcribing' });
-    const transcript = await base44.integrations.Core.TranscribeAudio({ audio_url: fileUrl });
+    const transcript = await base44.ai.transcribe({ audio_url: fileUrl });
     return (transcript || '').trim();
   }
 
@@ -103,7 +103,7 @@ export async function transcribeAudioFile({ file, fileUrl, fileSize, onProgress 
     onProgress?.({ phase: 'transcribing', chunk: i + 1, total: chunks.length });
     const chunkFile = new File([chunks[i]], `part_${i + 1}.wav`, { type: 'audio/wav' });
     const { file_url } = await base44.integrations.Core.UploadFile({ file: chunkFile });
-    const part = await base44.integrations.Core.TranscribeAudio({ audio_url: file_url });
+    const part = await base44.ai.transcribe({ audio_url: file_url });
     if (part) parts.push(part);
   }
   return parts.join('\n\n').trim();

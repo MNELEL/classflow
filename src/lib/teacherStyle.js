@@ -104,7 +104,7 @@ export async function extractStyleFromLibrary(libraryItems, onProgress) {
   onProgress?.('מנתח סגנון הוראה...', 25);
 
   // ── Step 2: Single comprehensive LLM call ────────────────────────────────
-  let result = await base44.integrations.Core.InvokeLLM({
+  let result = await base44.ai.invokeLLM({
     prompt: `אתה מומחה בכיר לניתוח סגנון הוראה וכתיבה פדגוגית. לפניך חומרים שיצר מורה — מבחנים, דפי עבודה, שיעורים מוקלטים, הערות כתובות.
 
 חומרי המורה לניתוח:

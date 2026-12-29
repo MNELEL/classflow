@@ -82,7 +82,7 @@ async function extractRawWithLLM(file_url, fileName) {
 3. הערכים הם מחרוזות בלבד.
 4. אם יש עמודת שם פרטי ועמודת שם משפחה בנפרד — שמור אותן כשני מפתחות נפרדים (אל תשלב).
 5. החזר JSON: { "rows": [ {...}, {...}, ... ] }.`;
-  const res = await base44.integrations.Core.InvokeLLM({
+  const res = await base44.ai.invokeLLM({
     prompt,
     file_urls: [file_url],
     response_json_schema: {

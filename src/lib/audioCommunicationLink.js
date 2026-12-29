@@ -9,7 +9,7 @@ import { base44 } from '@/api/base44Client';
 export async function attachTranscriptToCommunicationHistory({ student, transcript, libraryItem }) {
   let aiSummary = '';
   try {
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `להלן תמלול אוטומטי של הקלטה הקשורה לתלמיד/ה ${student.name}:\n\n"""\n${(transcript || '').slice(0, 6000)}\n"""\n\nסכם ב-2-3 משפטים בעברית את תוכן ההקלטה כרשומת תקשורת תמציתית וברורה.`,
       response_json_schema: { type: 'object', properties: { summary: { type: 'string' } } },
     });

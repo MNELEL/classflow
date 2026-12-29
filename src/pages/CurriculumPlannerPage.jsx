@@ -62,7 +62,7 @@ export default function CurriculumPlannerPage() {
       }));
 
       const isBavaKamma = freeText.includes('בבא קמא') || subject?.includes('בבא קמא');
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `אתה עוזר מומחה למורה ישיבה/כולל לתכנון הספקים שבועיים בתלמוד בבלי ובלימודי קודש.
 המורה כתב: "${freeText}"
 מקצוע/נושא: "${subject || 'לא צוין'}"

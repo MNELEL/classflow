@@ -79,7 +79,7 @@ ${content.slice(0, 4000)}
 
 הסיכום צריך לכסות את מלוא תוכן השיעור בצורה מסודרת ונגישה.`;
 
-      const res = await base44.integrations.Core.InvokeLLM({ prompt });
+      const res = await base44.ai.invokeLLM({ prompt });
       setResult({ content: res, transcript: content, itemId: selectedItemId, title: item.title });
       toast.success('הסיכום הופק!');
     } catch (err) {

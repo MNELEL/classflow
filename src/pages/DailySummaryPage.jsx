@@ -53,7 +53,7 @@ export default function DailySummaryPage() {
       topStudents: students.filter(s => s.is_active !== false).slice(0, 5).map(s => s.name),
     };
 
-    const res = await base44.integrations.Core.InvokeLLM({
+    const res = await base44.ai.invokeLLM({
       prompt: `אתה עוזר פדגוגי חכם. צור סיכום יומי קצר ומעודד למורה על בסיס הנתונים של היום:
 
 תאריך: ${context.date}

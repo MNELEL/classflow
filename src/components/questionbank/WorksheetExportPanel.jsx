@@ -75,7 +75,7 @@ export default function WorksheetExportPanel({ selectedQuestions, allQuestions, 
     setAnalyzingImage(true);
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await base44.ai.invokeLLM({
         prompt: `זהו תמונה של מבחן. חלץ ממנה: כותרת, שם כיתה, הוראות, ועיצוב כללי (צבעים, כמות טורים). ענה בעברית.`,
         response_json_schema: {
           type: 'object',

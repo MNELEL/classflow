@@ -324,7 +324,7 @@ ${extraInstructions ? `הוראות נוספות: ${extraInstructions}` : ''}`;
         prompt = buildPrompt(outputType, selectedItems, { grade, difficulty, count, extraInstructions }, styleInstruction);
       }
 
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt,
         response_json_schema: { type: 'object', properties: { content: { type: 'string' } } }
       });

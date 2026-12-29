@@ -105,7 +105,7 @@ async function analyzeItem(item, qc, opts = {}) {
         return;
       }
       // Full lesson analysis: structured summary + review questions + key points + classification
-      const analysis = await base44.integrations.Core.InvokeLLM({
+      const analysis = await base44.ai.invokeLLM({
         prompt: `אתה מומחה חינוכי. להלן תמליל שיעור בעברית:\n\n"""\n${transcript.slice(0, 12000)}\n"""\n\nנתח את השיעור והפק:\n1. סיכום מובנה בראשי פרקים (5-7 פרקים) — כל פרק עם כותרת וסיכום מפורט עם דוגמאות.\n2. 6-8 שאלות חזרה לתלמידים מסוגים מגוונים (רב-ברירה עם 4 אפשרויות ותשובה נכונה, שאלה פתוחה, נכון/לא נכון).\n3. נקודות מפתח חשובות שעלו בשיעור.\n4. כותרת מוצעת, קטגוריה (גמרא/הלכה/חומש/נ"ך/תפילה/מחשבת ישראל/מדעים/מתמטיקה/שפה/אחר), תגיות ורמת קושי.\n\nענה בעברית בלבד.`,
         response_json_schema: {
           type: 'object',
@@ -156,7 +156,7 @@ async function analyzeItem(item, qc, opts = {}) {
     const cleanedText = validation.cleanedText;
     const qualityNote = buildQualityNote(validation);
 
-    const result = await base44.integrations.Core.InvokeLLM({
+    const result = await base44.ai.invokeLLM({
       prompt: `נתח את החומר הלימודי הבא ותחזיר JSON בלבד:
 כותרת: "${item.title}"
 סוג: "${item.source_type}"
@@ -274,7 +274,7 @@ export default function LibraryUploadModal({ open, onClose, defaultCategory = ''
     if (!searchQuery.trim()) return;
     setSearching(true);
     try {
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `חפש מידע לימודי על הנושא: "${searchQuery}". 
         החזר 5 תוצאות עם כותרת, תיאור קצר וקישור (URL אמיתי ומוכר). 
         כל תוצאה תהיה מקור לימודי אמין.`,

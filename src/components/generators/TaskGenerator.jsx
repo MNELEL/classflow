@@ -71,7 +71,7 @@ ${content ? `תוכן רקע:\n"""\n${content.slice(0, 3000)}\n"""` : ''}
 
 התאם את רמת הקושי ל${diffDesc}.`;
 
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt,
         response_json_schema: {
           type: 'object',

@@ -29,10 +29,12 @@ export default function Contact() {
       // Sanitize user input — strip control characters and limit length
       // to prevent content spoofing / email header injection
       const sanitize = (str, max = 500) => (str || '').replace(/[\x00-\x1F\x7F]/g, ' ').slice(0, max).trim();
-      await base44.integrations.Core.SendEmail({
-        to: supportEmail,
-        subject: `הודעה חדשה מ-${sanitize(name, 80) || 'אנונימי'}`,
-        body: `שם: ${sanitize(name, 100)}\nאימייל: ${sanitize(email, 100)}\n\n${sanitize(message, 2000)}`,
+      // Sent server-side to the app's support inbox only (see aiOps), so the
+      // public form can never be used to mail arbitrary addresses.
+      await base44.ai.contactOwner({
+        name: sanitize(name, 100),
+        email: sanitize(email, 100),
+        message: sanitize(message, 2000),
       });
       setSent(true);
       setName(''); setEmail(''); setMessage('');

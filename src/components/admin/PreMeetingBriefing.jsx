@@ -26,7 +26,7 @@ export default function PreMeetingBriefing({ teacher, students, tasks, grades, b
   async function handleGenerate() {
     setGenerating(true);
     try {
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `אתה מנהל פדגוגי מומחה. כתוב תדריך לפני פגישה אישית עם מורה. התדריך ייתן למנהל תמונה מלאה לקראת השיחה.
 
 פרטי המורה:

@@ -117,7 +117,7 @@ export default function IngestPage() {
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
 
         if (fileType === 'audio') {
-          const transcript = await base44.integrations.Core.TranscribeAudio({ audio_url: file_url });
+          const transcript = await base44.ai.transcribe({ audio_url: file_url });
           allResults.push({
             name: file.name,
             status: 'success',
@@ -127,7 +127,7 @@ export default function IngestPage() {
             fields: { transcript: transcript.length, chars: transcript.length },
           });
         } else {
-          const extracted = await base44.integrations.Core.ExtractDataFromUploadedFile({
+          const extracted = await base44.ai.extract({
             file_url,
             json_schema: {
               type: 'object',

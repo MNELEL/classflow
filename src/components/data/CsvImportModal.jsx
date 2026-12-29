@@ -63,7 +63,7 @@ export default function CsvImportModal({ open, onClose, mode, students = [], onI
   async function doMapping(rows, csvHeaders) {
     setLoading(true);
     try {
-      const res = await base44.integrations.Core.InvokeLLM({
+      const res = await base44.ai.invokeLLM({
         prompt: `You are a data mapping assistant. Map CSV column headers to the target entity fields.
 CSV headers: ${JSON.stringify(csvHeaders)}
 Target fields: ${JSON.stringify(Object.keys(targetFields))}
