@@ -70,7 +70,7 @@ export default function LibraryPage() {
   const [page, setPage] = useState(1);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  const LIBRARY_FETCH_LIMIT = 500;
+  const LIBRARY_FETCH_LIMIT = 2000;
   const { data: items = [], isLoading } = useQuery({
     queryKey: ['library'],
     queryFn: () => base44.entities.LibraryItem.list('-created_date', LIBRARY_FETCH_LIMIT),
