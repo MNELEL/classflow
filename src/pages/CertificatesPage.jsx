@@ -13,6 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { CERTIFICATE_TEMPLATES, exportCertificatePDF, exportCertificateBatchPDF } from '@/lib/certificateExport';
+import { GRADE_PERIODS, collectScores, formatAverage, getDefaultRange, summarizeByStudent } from '@/lib/gradeCertificate';
+import { loadBranding } from '@/lib/branding';
+import HebrewDatePicker from '@/components/ui/HebrewDatePicker';
 
 export default function CertificatesPage() {
   const qc = useQueryClient();
@@ -46,7 +49,30 @@ export default function CertificatesPage() {
   const [generatingSingle, setGeneratingSingle] = useState(null);
   const [generatingBatch, setGeneratingBatch] = useState(false);
 
+  const [period, setPeriod] = useState('a');
+  const [range, setRange] = useState(() => getDefaultRange('a'));
+  const [className, setClassName] = useState(() => loadBranding().class_name || '');
+
   const isCustom = template === 'template_based';
+  const isGrades = template === 'grades';
+
+  // Explicit limit: the default page size would silently drop older scores.
+  const gradesQuery = useQuery({
+    queryKey: ['grades', 'certificates'],
+    queryFn: () => base44.entities.Grade.list('-date', 5000),
+    enabled: isGrades,
+  });
+  const examsQuery = useQuery({
+    queryKey: ['exams', 'certificates'],
+    queryFn: () => base44.entities.Exam.list('-date', 1000),
+    enabled: isGrades,
+  });
+  const scoresReady = gradesQuery.isSuccess && examsQuery.isSuccess;
+  const scoresFailed = gradesQuery.isError || examsQuery.isError;
+  const scores = useMemo(() => collectScores(gradesQuery.data, examsQuery.data), [gradesQuery.data, examsQuery.data]);
+  const summaries = useMemo(() => summarizeByStudent(scores, range), [scores, range]);
+  const undatedCount = scores.filter((s) => !s.date).length;
+
   const activeCustomTemplate = customTemplates.find((t) => t.id === customTemplateId);
   const tpl = isCustom
     ? {
@@ -54,7 +80,9 @@ export default function CertificatesPage() {
         defaultTitle: activeCustomTemplate?.detected_title || '',
         defaultBody: activeCustomTemplate?.detected_body_text || '',
       }
-    : CERTIFICATE_TEMPLATES[template];
+    : isGrades
+      ? { ...CERTIFICATE_TEMPLATES.grades, defaultTitle: GRADE_PERIODS[period].title }
+      : CERTIFICATE_TEMPLATES[template];
 
   // When switching to a custom template, pre-fill the subject checkboxes
   // from what the AI detected in the original image.
@@ -69,7 +97,28 @@ export default function CertificatesPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['certificates'] }),
   });
 
+  function buildGradeCert(student, batchId) {
+    const gradeSummary = summaries[student.id];
+    const averages = gradeSummary.subjects.map((s) => `${s.name}: ${formatAverage(s.average)}`);
+    return {
+      student_id: student.id,
+      student_name: student.name,
+      template,
+      title: title || tpl.defaultTitle,
+      body_text: bodyText,
+      // Keeps what was printed on record, even if scores change later.
+      description: [...averages, `ממוצע כללי: ${formatAverage(gradeSummary.overall)}`].join(' · ').slice(0, 1000),
+      signed_by: signedBy,
+      date: new Date().toISOString().slice(0, 10),
+      // Not persisted on the entity — only used in-memory to render this export
+      gradeSummary,
+      class_name: className,
+      ...(batchId ? { batch_id: batchId } : {}),
+    };
+  }
+
   function buildCert(student, batchId) {
+    if (isGrades) return buildGradeCert(student, batchId);
     const allSubjects = subjectFreeText.trim()
       ? [...subjects, subjectFreeText.trim()]
       : subjects;
@@ -91,7 +140,7 @@ export default function CertificatesPage() {
   }
 
   function stripTransientFields(cert) {
-    const { templateData, ...rest } = cert;
+    const { templateData, gradeSummary, class_name, ...rest } = cert;
     return rest;
   }
 
@@ -117,10 +166,18 @@ export default function CertificatesPage() {
       toast.error('בחר/י תבנית מוכנה');
       return;
     }
-    const chosen = activeStudents.filter(s => selectedIds.includes(s.id));
-    if (chosen.length === 0) {
+    const selected = activeStudents.filter(s => selectedIds.includes(s.id));
+    if (selected.length === 0) {
       toast.error('בחר/י לפחות תלמיד אחד');
       return;
+    }
+    const chosen = isGrades ? selected.filter(s => summaries[s.id]) : selected;
+    if (chosen.length === 0) {
+      toast.error('אין ציונים בתאריכים שנבחרו לתלמידים המסומנים');
+      return;
+    }
+    if (chosen.length < selected.length) {
+      toast.warning(`${selected.length - chosen.length} תלמידים ללא ציונים בתקופה — לא תופק להם תעודה`);
     }
     setGeneratingBatch(true);
     try {
@@ -162,7 +219,7 @@ export default function CertificatesPage() {
           <Award className="w-6 h-6 text-primary" />
           <div>
             <h1 className="text-2xl font-bold">תעודות</h1>
-            <p className="text-muted-foreground text-sm">הפקת תעודות PDF להצטיינות, השתתפות וסיום נושא</p>
+            <p className="text-muted-foreground text-sm">הפקת תעודות PDF להצטיינות, השתתפות, סיום נושא וציונים</p>
           </div>
         </motion.div>
 
@@ -212,13 +269,55 @@ export default function CertificatesPage() {
             </div>
           )}
 
+          {isGrades && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">תקופה</label>
+                  <Select value={period} onValueChange={(v) => { setPeriod(v); setRange(getDefaultRange(v)); }}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(GRADE_PERIODS).map(([key, p]) => (
+                        <SelectItem key={key} value={key}>{p.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">כיתה</label>
+                  <Input value={className} onChange={(e) => setClassName(e.target.value)} placeholder="שם הכיתה" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">ציונים מתאריך</label>
+                  <HebrewDatePicker value={range.start} onChange={(v) => v && setRange((r) => ({ ...r, start: v }))} />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">עד תאריך</label>
+                  <HebrewDatePicker value={range.end} onChange={(v) => v && setRange((r) => ({ ...r, end: v }))} />
+                </div>
+              </div>
+              <p className={`text-xs rounded-lg p-3 ${scoresFailed ? 'bg-destructive/10 text-destructive' : 'bg-muted/50 text-muted-foreground'}`}>
+                {scoresFailed
+                  ? 'טעינת הציונים נכשלה. רעננו את הדף ונסו שוב.'
+                  : !scoresReady
+                    ? 'טוען ציונים...'
+                    : `נמצאו ציונים ל-${activeStudents.filter((s) => summaries[s.id]).length} מתוך ${activeStudents.length} תלמידים. הציונים נאספים ממסך הציונים וממסך המבחנים.`}
+                {scoresReady && undatedCount > 0 && ` ${undatedCount} ציונים ללא תאריך לא נכללים.`}
+              </p>
+            </div>
+          )}
+
           <div>
             <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">כותרת (אופציונלי)</label>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tpl.defaultTitle} />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">טקסט התעודה (אופציונלי)</label>
+            <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{isGrades ? 'הערה בתחתית התעודה (אופציונלי)' : 'טקסט התעודה (אופציונלי)'}</label>
             <Textarea value={bodyText} onChange={(e) => setBodyText(e.target.value)} placeholder={tpl.defaultBody} rows={3} />
           </div>
 
@@ -245,12 +344,14 @@ export default function CertificatesPage() {
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">
-                {isCustom ? 'מקצוע נוסף (אופציונלי)' : 'מקצוע / נושא'}
-              </label>
-              <Input value={subjectFreeText} onChange={(e) => setSubjectFreeText(e.target.value)} placeholder="לדוגמה: גמרא" />
-            </div>
+            {!isGrades && (
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">
+                  {isCustom ? 'מקצוע נוסף (אופציונלי)' : 'מקצוע / נושא'}
+                </label>
+                <Input value={subjectFreeText} onChange={(e) => setSubjectFreeText(e.target.value)} placeholder="לדוגמה: גמרא" />
+              </div>
+            )}
             <div>
               <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">שם החותם</label>
               <Input value={signedBy} onChange={(e) => setSignedBy(e.target.value)} placeholder="שם המורה" />
@@ -292,12 +393,17 @@ export default function CertificatesPage() {
                     />
                     <UserIcon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     <span className="text-sm truncate">{student.name}</span>
+                    {isGrades && scoresReady && (
+                      <span className="text-xs text-muted-foreground shrink-0 mr-auto">
+                        {summaries[student.id] ? `ממוצע ${formatAverage(summaries[student.id].overall)}` : 'אין ציונים'}
+                      </span>
+                    )}
                   </label>
                   <Button
                     size="sm"
                     variant="outline"
                     className="shrink-0 h-8 px-2.5"
-                    disabled={generatingSingle === student.id}
+                    disabled={generatingSingle === student.id || (isGrades && !summaries[student.id])}
                     onClick={() => handleSingle(student)}
                   >
                     {generatingSingle === student.id
@@ -319,7 +425,7 @@ export default function CertificatesPage() {
             <div className="max-w-2xl mx-auto">
               <Button
                 className="w-full h-12 rounded-2xl shadow-lg gap-2"
-                disabled={generatingBatch}
+                disabled={generatingBatch || (isGrades && !scoresReady)}
                 onClick={handleBatch}
               >
                 {generatingBatch

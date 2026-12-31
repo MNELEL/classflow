@@ -12,6 +12,7 @@ const TEMPLATE_LABELS = {
   participation: 'השתתפות',
   topic_completion: 'סיום נושא',
   custom: 'מותאמת אישית',
+  grades: 'ציונים',
 };
 
 // Aggregates every generated report / assessment / certificate for a student

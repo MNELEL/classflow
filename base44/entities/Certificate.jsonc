@@ -37,7 +37,8 @@
         "excellence",
         "participation",
         "topic_completion",
-        "custom"
+        "custom",
+        "grades"
       ],
       "type": "string"
     },

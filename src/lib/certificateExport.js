@@ -4,6 +4,7 @@ import { convertOklchColors } from '@/lib/colorUtils';
 import { escapeHtml } from '@/lib/htmlEscape';
 import { resolveTemplateDesign, fontStackFromDesign } from '@/lib/templateDesign';
 import { getDocSettings, formatDateForDoc } from '@/lib/documentDesign';
+import { formatAverage } from '@/lib/gradeCertificate';
 
 // ── Certificate templates ──────────────────────────────────────────────────
 // Each template supplies default title/body text and an accent color.
@@ -41,7 +42,76 @@ export const CERTIFICATE_TEMPLATES = {
     accentLight: '#fef3c7',
     icon: '🏅',
   },
+  // Rendered by buildGradeCertificateHtml: a portrait page with a table of
+  // subject averages. The default title depends on the chosen term.
+  grades: {
+    label: 'תעודת ציונים',
+    defaultTitle: 'תעודת ציונים',
+    defaultBody: '',
+    accent: '#1e40af',
+    accentLight: '#dbeafe',
+    icon: '📋',
+  },
 };
+
+/**
+ * Portrait A4 grade certificate. Expects cert.gradeSummary from
+ * summarizeByStudent(): { subjects: [{ name, average }], overall }.
+ */
+function buildGradeCertificateHtml(cert) {
+  const b = loadBranding();
+  const docSettings = getDocSettings();
+  const tpl = CERTIFICATE_TEMPLATES.grades;
+  const accent = docSettings.accentColor || tpl.accent;
+  const { subjects, overall } = cert.gradeSummary;
+  const dateLine = formatDateForDoc(cert.date, docSettings.dateFormat).replace(/^תאריך:\s*/, '');
+  const signedBy = cert.signed_by || b.teacher_name || '';
+  // Rows shrink when there are many subjects so everything stays on one page.
+  const rowHeight = Math.max(18, Math.min(42, Math.floor((cert.body_text ? 470 : 540) / subjects.length)));
+  const rowFont = Math.min(18, Math.round(rowHeight * 0.55));
+
+  const row = (name, value, style) => `
+    <div style="display:flex; justify-content:space-between; align-items:center; height:${rowHeight}px; padding:0 24px; box-sizing:border-box; font-size:${rowFont}px; ${style}">
+      <div>${escapeHtml(name)}</div>
+      <div style="font-weight:700; direction:ltr;">${escapeHtml(value)}</div>
+    </div>`;
+
+  return `
+    <div id="cert-root" style="font-family:'Heebo',Arial,sans-serif; direction:rtl; background:#fffdf8; width:794px; height:1123px; box-sizing:border-box; position:relative; padding:36px;">
+      <div style="position:absolute; inset:16px; border:3px solid ${accent}; border-radius:16px;"></div>
+      <div style="position:absolute; inset:26px; border:1px solid ${accent}55; border-radius:10px;"></div>
+      <div style="position:relative; height:100%; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; text-align:center; padding:28px 40px;">
+        ${docSettings.title ? `<div style="font-size:13px; color:${accent}; font-weight:700; margin-bottom:8px;">${escapeHtml(docSettings.title)}</div>` : ''}
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+          ${b.logo_url ? `<img src="${escapeHtml(b.logo_url)}" style="height:52px;width:52px;object-fit:contain;border-radius:10px;" />` : ''}
+          ${b.school_name ? `<div style="font-size:15px; color:#6b7280; font-weight:600;">${escapeHtml(b.school_name)}</div>` : ''}
+        </div>
+        <div style="font-size:32px; font-weight:800; color:${accent};">${escapeHtml(cert.title || tpl.defaultTitle)}</div>
+        <div style="width:120px; height:3px; background:${accent}; border-radius:2px; margin:12px 0 16px;"></div>
+        <div style="font-size:34px; font-weight:800; color:#1e1b4b;">${escapeHtml(cert.student_name)}</div>
+        ${cert.class_name ? `<div style="font-size:16px; color:#4b5563; margin-top:4px;">${escapeHtml(cert.class_name)}</div>` : ''}
+
+        <div style="width:100%; margin-top:22px; border:1px solid ${accent}55; border-radius:10px; overflow:hidden; color:#1f2937; background:#ffffff;">
+          ${row('מקצוע', 'ממוצע', `background:${accent}; color:#ffffff; font-weight:700;`)}
+          ${subjects.map((s, i) => row(s.name, formatAverage(s.average), `border-top:1px solid #e5e7eb; background:${i % 2 ? '#f8fafc' : '#ffffff'};`)).join('')}
+        </div>
+        <div style="margin-top:20px; font-size:22px; font-weight:800; color:${accent};">
+          ממוצע כללי: <span style="direction:ltr; display:inline-block;">${formatAverage(overall)}</span>
+        </div>
+        ${cert.body_text ? `<div style="margin-top:14px; font-size:15px; color:#374151; line-height:1.6; max-width:600px; white-space:pre-line;">${escapeHtml(cert.body_text)}</div>` : ''}
+
+        <div style="flex:1;"></div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; width:100%;">
+          ${[[signedBy, 'חתימת המחנך'], [dateLine, 'תאריך']].map(([value, label]) => `
+            <div style="min-width:200px;">
+              <div style="border-top:1.5px solid #9ca3af; padding-top:6px; font-size:14px; color:#374151; font-weight:600;">${escapeHtml(value) || '&nbsp;'}</div>
+              <div style="font-size:11px; color:#9ca3af; margin-top:2px;">${label}</div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
 
 function buildCertificateHtml(cert) {
   const b = loadBranding();
@@ -183,10 +253,18 @@ function buildCertificateHtml(cert) {
 }
 
 async function renderCertificateToCanvas(cert) {
-  const html = buildCertificateHtml(cert);
+  const html = cert.template === 'grades' ? buildGradeCertificateHtml(cert) : buildCertificateHtml(cert);
   const container = document.createElement('div');
   container.style.cssText = 'position:fixed;top:-9999px;left:-9999px;z-index:-1;';
   container.innerHTML = html;
+  if (cert.template === 'grades') {
+    // html2canvas finds the text baseline with a 1x1 <img> it adds to this
+    // document. Tailwind makes images block-level, which pushes the text down
+    // and clips it in the narrow table rows, so keep that probe inline.
+    const style = document.createElement('style');
+    style.textContent = 'body > div > img[width="1"][height="1"] { display: inline !important; }';
+    container.appendChild(style);
+  }
   document.body.appendChild(container);
 
   try {
@@ -206,8 +284,11 @@ async function renderCertificateToCanvas(cert) {
   }
 }
 
+/** Grade certificates are portrait; every other kind is landscape. */
+const orientationOf = (cert) => (cert.template === 'grades' ? 'portrait' : 'landscape');
+
 /**
- * Exports a single certificate as a one-page A4-landscape PDF.
+ * Exports a single certificate as a one-page A4 PDF.
  * cert: { student_name, template, title, body_text, subject, date, signed_by }
  */
 export async function exportCertificatePDF(cert) {
@@ -215,7 +296,7 @@ export async function exportCertificatePDF(cert) {
   const canvas = await renderCertificateToCanvas(cert);
   const imgData = canvas.toDataURL('image/png');
 
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ orientation: orientationOf(cert), unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 10;
@@ -236,7 +317,7 @@ export async function exportCertificatePDF(cert) {
 
 /**
  * Exports multiple certificates as a single multi-page PDF —
- * one certificate per landscape A4 page, in the given order.
+ * one certificate per A4 page, in the given order.
  */
 export async function exportCertificateBatchPDF(certs, batchLabel = 'תעודות') {
   if (!certs?.length) {
@@ -245,7 +326,7 @@ export async function exportCertificateBatchPDF(certs, batchLabel = 'תעודו�
   }
 
   const { default: jsPDF } = await import('jspdf');
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({ orientation: orientationOf(certs[0]), unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 10;
@@ -262,7 +343,7 @@ export async function exportCertificateBatchPDF(certs, batchLabel = 'תעודו�
     const offsetX = margin + (usableW - drawW) / 2;
     const offsetY = margin + (usableH - drawH) / 2;
 
-    if (i > 0) doc.addPage('a4', 'landscape');
+    if (i > 0) doc.addPage('a4', orientationOf(certs[i]));
     doc.addImage(imgData, 'PNG', offsetX, offsetY, drawW, drawH);
   }
 
