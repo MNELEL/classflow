@@ -119,20 +119,21 @@ export default function TodayPage() {
     queryKey: ['bells'],
     queryFn: () => base44.entities.BellSchedule.list('time', 50),
   });
-  const board = useTodayBoard(date);
+  const { attendance, points, addPoints } = useTodayBoard(date);
+  const statusOf = (id) => attendance.records[id]?.status;
 
   const students = useMemo(
     () => allStudents.filter((s) => s.is_active !== false).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he')),
     [allStudents]
   );
-  const counts = countStatuses(students, (id) => board.statuses[id]);
+  const counts = countStatuses(students, statusOf);
   const bell = bellStatus(bells, now);
-  const loading = isLoading || board.isLoading;
-  const failed = (isError && !allStudents.length) || board.isError;
+  const loading = isLoading || attendance.isLoading;
+  const failed = (isError && !allStudents.length) || attendance.isError;
 
   function give(student, amount, reason) {
     setReasonFor(null);
-    board.addPoints(student, amount, reason);
+    addPoints(student, amount, reason);
   }
 
   return (
@@ -175,7 +176,7 @@ export default function TodayPage() {
         ) : failed ? (
           <div className="py-12 text-center space-y-3">
             <p className="text-sm text-muted-foreground">לא הצלחנו לטעון את הכיתה. בדקו את החיבור ונסו שוב.</p>
-            <Button variant="outline" onClick={() => { refetch(); board.refetch(); }}>ניסיון נוסף</Button>
+            <Button variant="outline" onClick={() => { refetch(); attendance.refetch(); }}>ניסיון נוסף</Button>
           </div>
         ) : students.length === 0 ? (
           <div className="py-12 text-center space-y-3">
@@ -193,7 +194,7 @@ export default function TodayPage() {
               ))}
               <div className="flex-1 flex justify-end">
                 {counts.unmarked > 0 ? (
-                  <Button className="h-11 gap-1.5" onClick={() => board.markRestPresent(students.map((s) => s.id))}>
+                  <Button className="h-11 gap-1.5" onClick={() => attendance.markMany(students.map((s) => s.id), 'present')}>
                     <Check className="w-4 h-4" aria-hidden="true" />
                     {counts.unmarked === students.length ? 'כולם נוכחים' : `השאר נוכחים (${counts.unmarked})`}
                   </Button>
@@ -214,9 +215,9 @@ export default function TodayPage() {
                 <StudentRow
                   key={s.id}
                   student={s}
-                  status={board.statuses[s.id]}
-                  points={board.points[s.id]}
-                  onCycle={() => board.setStatus(s.id, nextStatus(board.statuses[s.id]))}
+                  status={statusOf(s.id)}
+                  points={points[s.id]}
+                  onCycle={() => attendance.mark(s.id, { status: nextStatus(statusOf(s.id)) })}
                   onPoint={() => give(s, 1, PLUS_REASONS[0])}
                   onPointMenu={() => { toast.dismiss(); setReasonFor(s); }}
                 />

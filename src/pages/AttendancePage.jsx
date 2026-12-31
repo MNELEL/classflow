@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import AppLayout from '@/components/layout/AppLayout';
 import AttendanceManager from '@/components/attendance/AttendanceManager';
@@ -15,8 +15,8 @@ export default function AttendancePage() {
     queryKey: ['students'],
     queryFn: () => base44.entities.Student.list(),
   });
-  const { data: attendance = [], refetch: refetchAttendance } = useQuery({ queryKey: ['attendance'], queryFn: () => base44.entities.Attendance.list() });
-  const handleRefresh = useCallback(async () => { await Promise.all([refetch(), refetchAttendance()]); }, [refetch, refetchAttendance]);
+  const qc = useQueryClient();
+  const handleRefresh = useCallback(async () => { await Promise.all([refetch(), qc.invalidateQueries({ queryKey: ['attendance'] })]); }, [refetch, qc]);
   const { containerRef, pullY, refreshing } = usePullToRefresh(handleRefresh);
 
   if (isLoading) {

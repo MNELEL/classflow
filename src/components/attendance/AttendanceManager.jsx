@@ -1,8 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
-import { format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, isWeekend } from 'date-fns';
-import { he } from 'date-fns/locale';
+import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -12,7 +9,7 @@ import { Check, X, Clock, ChevronRight, ChevronLeft, Search, BadgeCheck } from '
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatDateLong } from '@/lib/formatDate';
-import { enqueueWrite, isOnline } from '@/lib/offlineQueue';
+import { useDayAttendance } from '@/hooks/useDayAttendance';
 
 const STATUS_CONFIG = {
   present: { label: 'נוכח', icon: Check, color: 'bg-emerald-500 hover:bg-emerald-600 text-white', badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' },
@@ -25,77 +22,18 @@ function todayStr() {
 }
 
 export default function AttendanceManager({ students }) {
-  const qc = useQueryClient();
   const [selectedDate, setSelectedDate] = useState(todayStr());
   const [search, setSearch] = useState('');
   const [justifyTarget, setJustifyTarget] = useState(null); // { studentId, studentName, status }
   const [justifyReason, setJustifyReason] = useState('');
 
-  const { data: attendance = [] } = useQuery({
-    queryKey: ['attendance'],
-    queryFn: () => base44.entities.Attendance.list(),
-  });
-
-  const upsertMutation = useMutation({
-    mutationFn: async ({ studentId, status, justified, justification_reason }) => {
-      // אין חיבור: מוסיפים לתור הסנכרון מקומי (נוכחות אינה דורשת בדיקת
-      // קונפליקט מורכבת), נשלח בפועל כשהחיבור יחזור. ה-onMutate למטה
-      // כבר מציג את השינוי מיד, אז המורה לא מרגיש הפרש בין רשת ללא רשת.
-      if (!isOnline()) {
-        enqueueWrite('attendance', { studentId, date: selectedDate, status, justified, justification_reason });
-        return { queued: true };
-      }
-      const existing = attendance.find(a => a.student_id === studentId && a.date === selectedDate);
-      const payload = { status };
-      if (justified !== undefined) payload.justified = justified;
-      if (justification_reason !== undefined) payload.justification_reason = justification_reason;
-      try {
-        if (existing) {
-          return await base44.entities.Attendance.update(existing.id, payload);
-        }
-        return await base44.entities.Attendance.create({ student_id: studentId, date: selectedDate, ...payload });
-      } catch (err) {
-        // החיבור נפל באמצע הבקשה (לא רק navigator.onLine שגוי) — מעבירים לתור מקומי
-        // מצד ניתוק רשת בלבד, אבל אינן מנסים להבדיל שגיאות שרת אמיתיות (כגון RLS).
-        const looksLikeNetworkError = err?.message?.toLowerCase?.().includes('network')
-          || err?.message?.toLowerCase?.().includes('fetch')
-          || err?.name === 'TypeError';
-        if (looksLikeNetworkError) {
-          enqueueWrite('attendance', { studentId, date: selectedDate, status, justified, justification_reason });
-          return { queued: true };
-        }
-        throw err;
-      }
-    },
-    onMutate: async ({ studentId, status, justified, justification_reason }) => {
-      await qc.cancelQueries({ queryKey: ['attendance'] });
-      const previous = qc.getQueryData(['attendance']);
-      qc.setQueryData(['attendance'], (old = []) => {
-        const existing = old.find(a => a.student_id === studentId && a.date === selectedDate);
-        if (existing) {
-          return old.map(a => a.student_id === studentId && a.date === selectedDate ? {
-            ...a,
-            status,
-            ...(justified !== undefined ? { justified } : {}),
-            ...(justification_reason !== undefined ? { justification_reason } : {}),
-          } : a);
-        }
-        return [...old, { id: `optimistic-${studentId}`, student_id: studentId, date: selectedDate, status, justified: justified ?? false, justification_reason: justification_reason ?? '' }];
-      });
-      return { previous };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(['attendance'], ctx.previous);
-      toast.error('שגיאה בשמירת נוכחות');
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['attendance'] }),
-  });
+  const { records, mark, markMany, isMissing } = useDayAttendance(selectedDate);
 
   const activeStudents = students.filter(s => s.is_active !== false);
   const filtered = activeStudents.filter(s => s.name.includes(search));
 
-  const dayRecords = attendance.filter(a => a.date === selectedDate);
-  const getRecord = (studentId) => dayRecords.find(a => a.student_id === studentId);
+  const dayRecords = Object.values(records);
+  const getRecord = (studentId) => records[studentId];
   const getStatus = (studentId) => getRecord(studentId)?.status;
 
   // Count for the selected day
@@ -103,11 +41,9 @@ export default function AttendanceManager({ students }) {
   const absentCount = dayRecords.filter(a => a.status === 'absent').length;
   const lateCount = dayRecords.filter(a => a.status === 'late').length;
 
-  function markAll(status) {
-    activeStudents.forEach(s => {
-      upsertMutation.mutate({ studentId: s.id, status });
-    });
-    toast.success(`כל התלמידים סומנו כ"${STATUS_CONFIG[status].label}"`);
+  async function markAll(status) {
+    const saved = await markMany(activeStudents.map(s => s.id), status, { overwrite: true });
+    if (saved) toast.success(`כל התלמידים סומנו כ"${STATUS_CONFIG[status].label}"`);
   }
 
   function prevDay() {
@@ -138,6 +74,12 @@ export default function AttendanceManager({ students }) {
           <ChevronLeft className={cn("w-5 h-5", selectedDate >= todayStr() && "opacity-30")} />
         </button>
       </div>
+
+      {isMissing && (
+        <p role="status" className="text-sm rounded-xl px-4 py-3 bg-yellow-50 text-yellow-900 dark:bg-yellow-900/20 dark:text-yellow-300">
+          הסימונים הקודמים של היום הזה לא נטענו. אפשר לסמן כרגיל: בלי חיבור הסימונים נשמרים במכשיר ונשלחים כשהוא חוזר.
+        </p>
+      )}
 
       {/* Day summary */}
       {dayRecords.length > 0 && (
@@ -218,7 +160,7 @@ export default function AttendanceManager({ students }) {
                   return (
                     <button
                       key={key}
-                      onClick={() => upsertMutation.mutate({ studentId: student.id, status: key })}
+                      onClick={() => mark(student.id, { status: key })}
                       aria-label={cfg.label}
                       title={cfg.label}
                       className={cn(
@@ -267,8 +209,7 @@ export default function AttendanceManager({ students }) {
                   size="sm"
                   className="text-destructive"
                   onClick={() => {
-                    upsertMutation.mutate({
-                      studentId: justifyTarget.studentId,
+                    mark(justifyTarget.studentId, {
                       status: justifyTarget.status,
                       justified: false,
                       justification_reason: '',
@@ -287,8 +228,7 @@ export default function AttendanceManager({ students }) {
                 <Button
                   size="sm"
                   onClick={() => {
-                    upsertMutation.mutate({
-                      studentId: justifyTarget.studentId,
+                    mark(justifyTarget.studentId, {
                       status: justifyTarget.status,
                       justified: true,
                       justification_reason: justifyReason.trim(),
