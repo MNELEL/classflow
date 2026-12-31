@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +9,9 @@ import { Check, X, Clock, ChevronRight, ChevronLeft, Search, BadgeCheck } from '
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatDateLong } from '@/lib/formatDate';
+import StudentOrderControl from '@/components/attendance/StudentOrderControl';
+import { useStudentOrder } from '@/hooks/useStudentOrder';
+import { fatherName } from '@/lib/studentOrder';
 import { useDayAttendance } from '@/hooks/useDayAttendance';
 
 const STATUS_CONFIG = {
@@ -29,8 +32,9 @@ export default function AttendanceManager({ students }) {
 
   const { records, mark, markMany, isMissing } = useDayAttendance(selectedDate);
 
-  const activeStudents = students.filter(s => s.is_active !== false);
-  const filtered = activeStudents.filter(s => s.name.includes(search));
+  const activeStudents = useMemo(() => students.filter(s => s.is_active !== false), [students]);
+  const order = useStudentOrder(activeStudents);
+  const filtered = order.rows.filter(({ student, label }) => student.name.includes(search) || label.includes(search));
 
   const dayRecords = Object.values(records);
   const getRecord = (studentId) => records[studentId];
@@ -113,9 +117,11 @@ export default function AttendanceManager({ students }) {
         <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="חפש תלמיד..." className="pr-9" />
       </div>
 
+      <StudentOrderControl order={order} />
+
       {/* Student list */}
       <div className="space-y-1.5">
-        {filtered.map(student => {
+        {filtered.map(({ student, label }) => {
           const status = getStatus(student.id);
           const record = getRecord(student.id);
           const canJustify = status === 'absent' || status === 'late';
@@ -123,11 +129,14 @@ export default function AttendanceManager({ students }) {
             <div key={student.id} className="flex items-center justify-between bg-card border border-border/70 rounded-xl px-4 py-2.5 gap-3">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm shrink-0">
-                  {student.name.charAt(0)}
+                  {label.charAt(0)}
                 </div>
                 <div className="min-w-0">
-                  <p className="font-semibold text-sm truncate">{student.name}</p>
+                  <p className="font-semibold text-sm truncate">{label}</p>
                   <div className="flex items-center gap-1 flex-wrap">
+                    {order.by === 'father' && fatherName(student) && (
+                      <span className="text-xs text-muted-foreground">בן {fatherName(student)}</span>
+                    )}
                     {status && (
                       <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${STATUS_CONFIG[status].badge}`}>
                         {STATUS_CONFIG[status].label}
@@ -136,7 +145,7 @@ export default function AttendanceManager({ students }) {
                     {canJustify && (
                       <button
                         onClick={() => {
-                          setJustifyTarget({ studentId: student.id, studentName: student.name, status });
+                          setJustifyTarget({ studentId: student.id, studentName: label, status });
                           setJustifyReason(record?.justification_reason || '');
                         }}
                         className={cn(

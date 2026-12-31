@@ -13,7 +13,9 @@ import { useSelectedDate } from '@/lib/dateContext';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { toast } from 'sonner';
 import { addWeeks, addDays, startOfWeek, format, isSameDay } from 'date-fns';
-import { enqueueWrite, isOnline } from '@/lib/offlineQueue';
+import { sendOrQueue } from '@/lib/offlineExecutors';
+import { applyPlanOp } from '@/lib/weeklyPlanOps';
+import { usePendingWrites } from '@/hooks/usePendingWrites';
 import SmartBellTimer from '@/components/schedule/SmartBellTimer';
 import { MobileSelect, SelectItem } from '@/components/ui/MobileSelect';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
@@ -215,7 +217,7 @@ export default function WeeklySchedulePage() {
 
   // Load WeeklyPlan for current week
   const weekKey = format(weekStart, 'yyyy-MM-dd');
-  const { data: plans = [] } = useQuery({
+  const { data: plans, isLoading: plansLoading } = useQuery({
     queryKey: ['weekly-plans', weekKey],
     queryFn: () => base44.entities.WeeklyPlan.filter({ week_start: weekKey }),
   });
@@ -242,60 +244,26 @@ export default function WeeklySchedulePage() {
     });
   }, [calendarRules, weekStart]);
 
-  // Use first matching plan, or create if needed
-  const plan = plans[0] || null;
-
-  const createPlan = useMutation({
-    mutationFn: async (data) => {
-      // שמירה מקומית עם המצב המלא של השבוע (data.days) — אין צורך בבדיקת קונפליקט
-      // מורכבת כי זו החלפה מלאה של המצב הנוכחי, לא diff.
-      if (!isOnline()) {
-        enqueueWrite('weekly_plan', { mode: 'create', payload: data, week_start: data.week_start });
-        return { ...data, id: `queued-${Date.now()}`, __queued: true };
-      }
-      try {
-        return await base44.entities.WeeklyPlan.create(data);
-      } catch (err) {
-        const looksLikeNetworkError = err?.message?.toLowerCase?.().includes('network')
-          || err?.message?.toLowerCase?.().includes('fetch')
-          || err?.name === 'TypeError';
-        if (looksLikeNetworkError) {
-          enqueueWrite('weekly_plan', { mode: 'create', payload: data, week_start: data.week_start });
-          return { ...data, id: `queued-${Date.now()}`, __queued: true };
-        }
-        throw err;
-      }
-    },
-    onSuccess: (result) => {
-      qc.invalidateQueries(['weekly-plans', weekKey]);
-      if (result?.__queued) toast.success('השינוי נשמר מקומי ויסונכן כשהחיבור יחזור');
+  const savePlan = useMutation({
+    networkMode: 'always',
+    mutationFn: ({ change }) => sendOrQueue('weekly_plan', change),
+    onSuccess: (result, { done }) => {
+      toast.success(result?.queued ? 'השינוי נשמר במכשיר ויישלח כשהחיבור יחזור' : done);
+      // ההמתנה לטעינה מחדש משאירה את השינוי על המסך בלי הבהוב.
+      if (!result?.queued) return qc.invalidateQueries({ queryKey: ['weekly-plans'] });
     },
   });
+  const changePlan = (op, done) => savePlan.mutate({ change: { week_start: weekKey, plan_id: plan?.id, op }, done });
 
-  const updatePlan = useMutation({
-    mutationFn: async ({ id, data }) => {
-      if (!isOnline()) {
-        enqueueWrite('weekly_plan', { mode: 'update', id, payload: data, week_start: weekKey });
-        return { id, ...data, __queued: true };
-      }
-      try {
-        return await base44.entities.WeeklyPlan.update(id, data);
-      } catch (err) {
-        const looksLikeNetworkError = err?.message?.toLowerCase?.().includes('network')
-          || err?.message?.toLowerCase?.().includes('fetch')
-          || err?.name === 'TypeError';
-        if (looksLikeNetworkError) {
-          enqueueWrite('weekly_plan', { mode: 'update', id, payload: data, week_start: weekKey });
-          return { id, ...data, __queued: true };
-        }
-        throw err;
-      }
-    },
-    onSuccess: (result) => {
-      qc.invalidateQueries(['weekly-plans', weekKey]);
-      if (result?.__queued) toast.success('השינוי נשמר מקומי ויסונכן כשהחיבור יחזור');
-    },
-  });
+  // השבוע השמור (הראשון שמתאים), ועליו השינויים שעוד לא הגיעו לשרת.
+  const { entries: waiting } = usePendingWrites('weekly_plan', 'weekly-plans');
+  const sending = savePlan.isPending ? savePlan.variables.change : null;
+  const plan = useMemo(() => {
+    const saved = plans?.[0] || null;
+    const ops = [...waiting.map((e) => e.payload), sending]
+      .filter((c) => c?.op && c.week_start === weekKey).map((c) => c.op);
+    return ops.length ? { ...saved, days: ops.reduce(applyPlanOp, saved?.days || []) } : saved;
+  }, [plans, waiting, sending, weekKey]);
 
   // Build lesson map: { day -> { hour -> lesson[] } }
   const lessonMap = useMemo(() => {
@@ -338,9 +306,9 @@ export default function WeeklySchedulePage() {
     }
   }
 
-  async function handleAddLesson(form) {
-    const newItem = {
-      id: `lesson_${Date.now()}`,
+  function handleAddLesson(form) {
+    const item = {
+      id: `lesson_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       title: form.title,
       subject: form.subject,
       hour: form.hour,
@@ -348,31 +316,11 @@ export default function WeeklySchedulePage() {
       notes: form.notes,
       library_item_id: form.library_item_id || null,
     };
-
-    const days = DAYS.map(d => {
-      const existing = plan?.days?.find(b => b.day_key === d.key);
-      const items = existing?.items || [];
-      return {
-        day_key: d.key,
-        items: d.key === form.day ? [...items, newItem] : items,
-      };
-    });
-
-    if (plan) {
-      await updatePlan.mutateAsync({ id: plan.id, data: { days } });
-    } else {
-      await createPlan.mutateAsync({ week_start: weekKey, days });
-    }
-    toast.success('השיעור נוסף!');
+    changePlan({ type: 'add', day: form.day, item }, 'השיעור נוסף!');
   }
 
-  async function handleDeleteLesson(day, lessonId) {
-    const days = (plan?.days || DAYS.map(d => ({ day_key: d.key, items: [] }))).map(b => ({
-      ...b,
-      items: (b.items || []).filter(i => i.id !== lessonId),
-    }));
-    await updatePlan.mutateAsync({ id: plan.id, data: { days } });
-    toast('השיעור נמחק');
+  function handleDeleteLesson(lessonId) {
+    changePlan({ type: 'remove', id: lessonId }, 'השיעור נמחק');
   }
 
   // ── Drag & Drop: move a lesson between cells (day/hour) ──
@@ -381,29 +329,8 @@ export default function WeeklySchedulePage() {
     if (!destination || !plan) return;
     if (source.droppableId === destination.droppableId) return;
 
-    const [srcDay] = source.droppableId.split('-');
-    const [destDay, destHourStr] = destination.droppableId.split('-');
-    const destHour = Number(destHourStr);
-
-    let moved = null;
-    const days = DAYS.map(d => {
-      const existing = plan?.days?.find(b => b.day_key === d.key);
-      const items = [...(existing?.items || [])];
-      if (d.key === srcDay) {
-        moved = items.find(i => i.id === draggableId);
-        return { day_key: d.key, items: items.filter(i => i.id !== draggableId) };
-      }
-      return { day_key: d.key, items };
-    });
-
-    if (!moved) return;
-    const destBlock = days.find(d => d.day_key === destDay);
-    if (destBlock) {
-      destBlock.items = [...destBlock.items, { ...moved, hour: destHour }];
-    }
-
-    updatePlan.mutate({ id: plan.id, data: { days } });
-    toast.success('השיעור הועבר');
+    const [day, hour] = destination.droppableId.split('-');
+    changePlan({ type: 'move', id: draggableId, day, hour: Number(hour) }, 'השיעור הועבר');
   }
 
   const totalLessons = useMemo(() => {
@@ -454,6 +381,12 @@ export default function WeeklySchedulePage() {
             </div>
           )}
         </div>
+
+        {!plans && !plansLoading && (
+          <p role="status" className="m-3 text-sm rounded-xl px-4 py-3 bg-yellow-50 text-yellow-900 dark:bg-yellow-900/20 dark:text-yellow-300">
+            השיעורים של השבוע הזה לא נטענו. אפשר להוסיף שיעור, והוא יצורף לשבוע כשהחיבור יחזור.
+          </p>
+        )}
 
         {/* Mobile single-day view */}
         <div className="md:hidden px-2 pb-6">
@@ -507,7 +440,7 @@ export default function WeeklySchedulePage() {
                                     lesson={lesson}
                                     color={color}
                                     libraryItem={libItem}
-                                    onDelete={() => handleDeleteLesson(day.key, lesson.id)}
+                                    onDelete={() => handleDeleteLesson(lesson.id)}
                                   />
                                 </div>
                               );
@@ -605,7 +538,7 @@ export default function WeeklySchedulePage() {
                                       lesson={lesson}
                                       color={color}
                                       libraryItem={libItem}
-                                      onDelete={() => handleDeleteLesson(day.key, lesson.id)}
+                                      onDelete={() => handleDeleteLesson(lesson.id)}
                                     />
                                   </div>
                                 )}

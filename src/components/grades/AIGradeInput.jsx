@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
+import { sendOrQueue } from '@/lib/offlineExecutors';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -166,8 +167,8 @@ export default function AIGradeInput({ students, grades, onGradesSaved }) {
     }
     setSavingIds(toSave.map(c => c.id));
     try {
-      await Promise.all(toSave.map(c =>
-        base44.entities.Grade.create({
+      const results = await Promise.all(toSave.map(c =>
+        sendOrQueue('grade', {
           student_id: c.student_id,
           subject: c.subject,
           test_name: c.test_name,
@@ -178,7 +179,8 @@ export default function AIGradeInput({ students, grades, onGradesSaved }) {
           notes: c.notes,
         })
       ));
-      toast.success(`נשמרו ${toSave.length} ציונים בהצלחה!`);
+      const queued = results.filter(r => r?.queued).length;
+      toast.success(queued ? `${queued} ציונים נשמרו במכשיר ויישלחו כשהחיבור יחזור` : `נשמרו ${toSave.length} ציונים בהצלחה!`);
       setDraftCards([]);
       setText('');
       onGradesSaved?.();
