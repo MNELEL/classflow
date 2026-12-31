@@ -331,7 +331,7 @@ export default function LibraryUploadModal({ open, onClose, defaultCategory = ''
 
     // Load existing items to detect duplicates (same file signature / URL / text)
     let existing = [];
-    try { existing = await base44.entities.LibraryItem.list('-created_date', 500); } catch {}
+    try { existing = await base44.entities.LibraryItem.list('-created_date', 2000); } catch {}
     const byFileSig = new Map();
     const byUrl = new Map();
     const byText = new Map();
@@ -603,7 +603,7 @@ export default function LibraryUploadModal({ open, onClose, defaultCategory = ''
               onImport={async (fileData) => {
                 // Dedup against existing library (same file signature or URL)
                 let existing = [];
-                try { existing = await base44.entities.LibraryItem.list('-created_date', 500); } catch {}
+                try { existing = await base44.entities.LibraryItem.list('-created_date', 2000); } catch {}
                 const sig = fileData.file_name && fileData.file_size ? `${fileData.file_name}|${fileData.file_size}` : null;
                 const url = fileData.youtube_url || fileData.external_url;
                 const dup = existing.find(it =>
