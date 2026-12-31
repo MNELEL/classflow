@@ -87,7 +87,7 @@ export default function DriveFolderImportDialog({ open, onClose, folder, onImpor
     setLearningStyle(true);
     setStyleProgress({ label: 'טוען חומרים...', pct: 0 });
     try {
-      const items = await base44.entities.LibraryItem.list('-created_date', 300);
+      const items = await base44.entities.LibraryItem.list('-created_date', 2000);
       const result = await extractStyleFromLibrary(items, (label, pct) => {
         setStyleProgress({ label, pct });
       });
