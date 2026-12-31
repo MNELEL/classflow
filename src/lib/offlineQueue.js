@@ -6,7 +6,7 @@
  * תגובות קריאה, רק פעולות כתיבה שהמורה עצמו יזם וטרם הצליחו להישלח.
  * ברגע שהחיבור חוזר, כל פעולה ממתינה נשלחת בדיוק פעם אחת, לפי סדר היצירה.
  *
- * סוגי כתיבה נתמכים: 'attendance' | 'grade' | 'school_event' | 'weekly_plan'.
+ * סוגי כתיבה נתמכים: 'attendance' | 'grade' | 'school_event' | 'weekly_plan' | 'reward'.
  * נוכחות/ציונים/אירועים/מערכת שבועית נבחרו כי הם פעולות שמורה יחיד
  * יוזם (לא משותפות בין מורים) או עם אפשרות upsert פשוטה לפי מפתח יחיד (תאריך
  * לנוכחות, שבוע למערכת) מבלי בדיקת קונפליקט מורכבת. לא מיועד להערות משמעת,
@@ -77,21 +77,26 @@ export function queueLength() {
  * פעולה שנכשלת (עדיין אין רשת, או שגיאת שרת) נשארת בתור לניסיון הבא;
  * פעולה שהצליחה מוסרת מיד, כדי שרענון עמוד לא ישלח אותה פעמיים.
  */
-export async function flushQueue(executors) {
-  const items = readQueue();
-  if (items.length === 0) return { sent: 0, failed: 0 };
+let activeFlush = null;
 
+export function flushQueue(executors) {
+  // כמה רכיבים מאזינים לחזרת החיבור. ריצה אחת בכל רגע — אחרת אותה פעולה נשלחת פעמיים.
+  if (activeFlush) return activeFlush.then(() => ({ sent: 0, failed: 0 }));
+  activeFlush = runFlush(executors).finally(() => { activeFlush = null; });
+  return activeFlush;
+}
+
+async function runFlush(executors) {
   let sent = 0;
   let failed = 0;
 
-  for (const entry of items) {
-    const run = executors[entry.kind];
-    if (!run) {
-      // אין executor רשום לסוג הזה — לא ננעל את התור, פשוט מדלגים.
-      continue;
-    }
+  // קוראים את התור מחדש בכל סיבוב, כדי לכלול גם פעולות שנוספו תוך כדי השליחה.
+  for (;;) {
+    // סוג בלי executor רשום לא נועל את התור — פשוט מדלגים עליו.
+    const entry = readQueue().find((e) => executors[e.kind]);
+    if (!entry) break;
     try {
-      await run(entry.payload);
+      await executors[entry.kind](entry.payload);
       removeFromQueue(entry.id);
       sent += 1;
     } catch {

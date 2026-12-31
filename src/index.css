@@ -495,3 +495,12 @@ button, a, [role="button"] {
     margin: 10mm;
   }
 }
+
+/* sonner קובע left, right ורוחב 100% יחד; בדף RTL ההודעה גולשת אל מחוץ למסך בנייד. */
+@media (max-width: 600px) {
+  [data-sonner-toaster] {
+    left: var(--mobile-offset-left) !important;
+    right: var(--mobile-offset-right) !important;
+    width: auto !important;
+  }
+}

@@ -29,6 +29,7 @@ const HistoryPage          = lazy(() => import('./pages/HistoryPage'));
 const DashboardPage        = lazy(() => import('./pages/DashboardPage'));
 const SettingsPage         = lazy(() => import('./pages/SettingsPage'));
 const ReportsPage          = lazy(() => import('./pages/ReportsPage'));
+const TodayPage            = lazy(() => import('./pages/TodayPage'));
 const AttendancePage       = lazy(() => import('./pages/AttendancePage'));
 const WeeklyAttendanceReportPage = lazy(() => import('./pages/WeeklyAttendanceReportPage'));
 const MonthlyAttendanceReportPage = lazy(() => import('./pages/MonthlyAttendanceReportPage'));
@@ -143,6 +144,7 @@ function AnimatedRoutes() {
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/today" element={<TodayPage />} />
               <Route path="/attendance" element={<AttendancePage />} />
               <Route path="/weekly-attendance-report" element={<WeeklyAttendanceReportPage />} />
               <Route path="/monthly-attendance-report" element={<MonthlyAttendanceReportPage />} />
@@ -365,7 +367,7 @@ function App() {
             </Router>
             </SelectedDateProvider>
             <Toaster />
-            <Sonner position="bottom-center" richColors offset="80px" />
+            <Sonner position="bottom-center" richColors offset="80px" mobileOffset={{ bottom: 80 }} />
             <OfflineIndicator />
             <UpdatePrompt />
           </QueryClientProvider>

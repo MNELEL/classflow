@@ -2,26 +2,7 @@ import { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { flushQueue } from '@/lib/offlineQueue';
-import { base44 } from '@/api/base44Client';
-
-// אותם ה-executors זהים לאלו ב-SyncQueueIndicator.jsx בכוונה — שני המקומות
-// מריצים את אותו התור וצריכים לבצע אותה פעולה על הנתונים האמיתיים.
-const EXECUTORS = {
-  attendance: async ({ studentId, date, status, justified, justification_reason }) => {
-    const existing = await base44.entities.Attendance.filter({ student_id: studentId, date });
-    const payload = { status };
-    if (justified !== undefined) payload.justified = justified;
-    if (justification_reason !== undefined) payload.justification_reason = justification_reason;
-    if (existing[0]) return base44.entities.Attendance.update(existing[0].id, payload);
-    return base44.entities.Attendance.create({ student_id: studentId, date, ...payload });
-  },
-  grade: async (data) => base44.entities.Grade.create(data),
-  school_event: async (data) => base44.entities.SchoolEvent.create(data),
-  weekly_plan: async ({ mode, id, payload }) => {
-    if (mode === 'update') return base44.entities.WeeklyPlan.update(id, payload);
-    return base44.entities.WeeklyPlan.create(payload);
-  },
-};
+import { OFFLINE_EXECUTORS } from '@/lib/offlineExecutors';
 
 export default function OfflineIndicator() {
   const [isOnline, setIsOnline] = useState(
@@ -34,7 +15,7 @@ export default function OfflineIndicator() {
       toast.success('החיבור לאינטרנט חזר');
       // מנסים לרוקן את התור מיד כשהחיבור חוזר — המורה לא צריך לשים לב לאייקון
       // הסינכון וללחוץ עליו בעצמו. שגיאות עדיינות נשארות בתור לניסיון הבא.
-      flushQueue(EXECUTORS).then(({ sent }) => {
+      flushQueue(OFFLINE_EXECUTORS).then(({ sent }) => {
         if (sent > 0) toast.success(sent === 1 ? 'פעולה אחת סונכנה' : `${sent} פעולות סונכנו`);
       }).catch(() => {
         // כשל סנכרון אוטומטי נכשל — התור נשאר, המורה עדיין יכול לסנכן ידנית דרך SyncQueueIndicator.

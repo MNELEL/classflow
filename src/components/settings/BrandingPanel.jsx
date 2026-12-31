@@ -18,6 +18,7 @@ const NAV_PATHS = [
   { path: '/', defaultLabel: 'דשבורד' },
   { path: '/seating', defaultLabel: 'ישיבה' },
   { path: '/students', defaultLabel: 'תלמידים' },
+  { path: '/today', defaultLabel: 'היום' },
   { path: '/attendance', defaultLabel: 'נוכחות' },
   { path: '/grades', defaultLabel: 'ציונים' },
   { path: '/library', defaultLabel: 'ספרייה' },

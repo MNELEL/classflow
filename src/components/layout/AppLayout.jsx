@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import {
   LayoutGrid, Users, BookOpen, Settings, ChevronRight,
-  Library, Wrench, Grid3x3, CalendarCheck
+  Library, Wrench, Grid3x3, CalendarCheck, Sun
 } from 'lucide-react';
 
 import { loadBranding } from '@/lib/branding';
@@ -15,9 +15,10 @@ import PullToRefreshIndicator from '@/components/ui/PullToRefreshIndicator';
 import { useQueryClient } from '@tanstack/react-query';
 
 
-// 5 bottom nav tabs — all other routes accessible via /more
+// 6 bottom nav tabs — all other routes accessible via /more
 const PRIMARY_NAV = [
   { path: '/',           icon: BookOpen,      label: 'דשבורד'  },
+  { path: '/today',      icon: Sun,           label: 'היום'    },
   { path: '/students',   icon: Users,         label: 'תלמידים' },
   { path: '/attendance', icon: CalendarCheck, label: 'נוכחות'  },
   { path: '/library',    icon: Library,       label: 'ספרייה'   },
@@ -125,7 +126,7 @@ export default function AppLayout({ children }) {
   }, [location.pathname, navigate]);
 
   const isDashboard = location.pathname === '/';
-  const PRIMARY_TAB_PATHS = ['/', '/students', '/attendance', '/library', '/more'];
+  const PRIMARY_TAB_PATHS = ['/', '/today', '/students', '/attendance', '/library', '/more'];
   const isPrimaryTab = PRIMARY_TAB_PATHS.includes(location.pathname);
 
   // Compute a meaningful title for deep-linked child routes (e.g. /students/:id)
@@ -233,7 +234,7 @@ export default function AppLayout({ children }) {
         {children}
       </main>
 
-      {/* Bottom Navigation Bar — 5 tabs */}
+      {/* Bottom Navigation Bar — 6 tabs */}
       <nav
         role="navigation"
         aria-label="ניווט ראשי"
