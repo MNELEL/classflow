@@ -11,7 +11,8 @@ import { toast } from 'sonner';
 import { CalendarDays, Plus, MapPin, Clock, Trash2, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { formatDateBoth } from '@/lib/formatDate';
-import { enqueueWrite, isOnline } from '@/lib/offlineQueue';
+import { sendOrQueue } from '@/lib/offlineExecutors';
+import { usePendingWrites } from '@/hooks/usePendingWrites';
 
 const TYPE_META = {
   trip: { label: 'טיול', color: 'text-emerald-600', bg: 'bg-emerald-100 dark:bg-emerald-900/30', emoji: '🚌' },
@@ -29,46 +30,27 @@ export default function EventsPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: '', description: '', type: 'other', start_date: '', end_date: '', location: '', color: '#3b82f6' });
 
-  const { data: events = [], isLoading } = useQuery({
+  const { data: savedEvents, isLoading } = useQuery({
     queryKey: ['school-events'],
     queryFn: () => base44.entities.SchoolEvent.list('start_date', 50),
   });
+
+  const pending = usePendingWrites('school_event', 'school-events');
+  const events = useMemo(() => [
+    ...(savedEvents || []),
+    ...pending.entries.map((e) => ({ ...e.payload, id: e.id, isPending: true })),
+  ].sort((a, b) => new Date(a.start_date) - new Date(b.start_date)), [savedEvents, pending.entries]);
 
   const now = new Date();
   const upcoming = events.filter(e => new Date(e.start_date) >= now);
   const past = events.filter(e => new Date(e.start_date) < now);
 
   const createEventMutation = useMutation({
-    mutationFn: async (data) => {
-      // אין חיבור: מוסיפים לתור הסנכרון המקומי (אותה תבנית כמו נוכחות/ציונים) —
-      // העדכון האופטימי למטה כבר מציג את האירוע מיד, ונשלח בפועל כשהחיבור יחזור.
-      if (!isOnline()) {
-        enqueueWrite('school_event', data);
-        return { ...data, id: `queued-${Date.now()}`, __queued: true };
-      }
-      try {
-        return await base44.entities.SchoolEvent.create(data);
-      } catch (err) {
-        const looksLikeNetworkError = err?.message?.toLowerCase?.().includes('network')
-          || err?.message?.toLowerCase?.().includes('fetch')
-          || err?.name === 'TypeError';
-        if (looksLikeNetworkError) {
-          enqueueWrite('school_event', data);
-          return { ...data, id: `queued-${Date.now()}`, __queued: true };
-        }
-        throw err;
-      }
-    },
-    onMutate: async (newEvent) => {
-      await qc.cancelQueries({ queryKey: ['school-events'] });
-      const previous = qc.getQueryData(['school-events']);
-      qc.setQueryData(['school-events'], (old = []) => [...old, { ...newEvent, id: `opt-${Date.now()}` }]);
-      return { previous };
-    },
-    onError: (_err, _vars, ctx) => { if (ctx?.previous) qc.setQueryData(['school-events'], ctx.previous); },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['school-events'] }),
+    networkMode: 'always',
+    mutationFn: (data) => sendOrQueue('school_event', data),
     onSuccess: (result) => {
-      toast.success(result?.__queued ? 'האירוע נשמר מקומי ויסונכרן כשהחיבור יחזור' : 'האירוע נוצר!');
+      qc.invalidateQueries({ queryKey: ['school-events'] });
+      toast.success(result?.queued ? 'האירוע נשמר במכשיר ויישלח כשהחיבור יחזור' : 'האירוע נוצר!');
       setShowForm(false);
       setForm({ title: '', description: '', type: 'other', start_date: '', end_date: '', location: '', color: '#3b82f6' });
     },
@@ -82,7 +64,10 @@ export default function EventsPage() {
     createEventMutation.mutate(form);
   }
 
+  const removeEvent = (event) => (event.isPending ? pending.discard(event.id) : deleteMutation.mutate(event.id));
+
   const deleteMutation = useMutation({
+    networkMode: 'always',
     mutationFn: (id) => base44.entities.SchoolEvent.delete(id),
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: ['school-events'] });
@@ -92,7 +77,7 @@ export default function EventsPage() {
     },
     onError: (_err, _id, ctx) => {
       if (ctx?.previous) qc.setQueryData(['school-events'], ctx.previous);
-      toast.error('שגיאה במחיקה');
+      toast.error(navigator.onLine ? 'שגיאה במחיקה' : 'אין חיבור לאינטרנט. האירוע לא נמחק');
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['school-events'] }),
     onSuccess: () => toast.success('נמחק בהצלחה'),
@@ -136,11 +121,12 @@ export default function EventsPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-semibold text-sm">{event.title}</p>
-                        <button onClick={() => deleteMutation.mutate(event.id)} aria-label={`מחיקת ${event.title}`} className="p-1 hover:bg-destructive/10 rounded-lg shrink-0">
+                        <button onClick={() => removeEvent(event)} aria-label={`מחיקת ${event.title}`} className="p-1 hover:bg-destructive/10 rounded-lg shrink-0">
                           <Trash2 className="w-3.5 h-3.5 text-destructive" aria-hidden="true" />
                         </button>
                       </div>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        {event.isPending && <Badge variant="secondary" className="text-[10px] whitespace-nowrap" title="יישלח כשהחיבור יחזור">ממתין</Badge>}
                         <Badge variant="outline" className={`text-[10px] ${meta.bg} ${meta.color} border-0`}>{meta.label}</Badge>
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                           <Clock className="w-3 h-3" /> {formatDateBoth(event.start_date)}
@@ -173,7 +159,7 @@ export default function EventsPage() {
                     <span>{meta.emoji}</span>
                     <span className="text-sm flex-1 truncate">{event.title}</span>
                     <span className="text-[10px] text-muted-foreground">{formatDateBoth(event.start_date)}</span>
-                    <button onClick={() => deleteMutation.mutate(event.id)} aria-label={`מחיקת ${event.title}`} className="p-1 hover:bg-destructive/10 rounded-lg">
+                    <button onClick={() => removeEvent(event)} aria-label={`מחיקת ${event.title}`} className="p-1 hover:bg-destructive/10 rounded-lg">
                       <X className="w-3 h-3 text-destructive" aria-hidden="true" />
                     </button>
                   </div>
@@ -186,8 +172,8 @@ export default function EventsPage() {
         {events.length === 0 && !isLoading && (
           <div className="py-16 text-center text-muted-foreground">
             <CalendarDays className="w-12 h-12 mx-auto mb-3 opacity-20" />
-            <p className="font-semibold">אין אירועים עדיין</p>
-            <p className="text-sm mt-1">הוסף אירוע ראשון</p>
+            <p className="font-semibold">{savedEvents ? 'אין אירועים עדיין' : 'האירועים לא נטענו'}</p>
+            <p className="text-sm mt-1">{savedEvents ? 'הוסף אירוע ראשון' : 'אפשר להוסיף אירוע, והוא יישמר במכשיר עד שהחיבור יחזור'}</p>
           </div>
         )}
 

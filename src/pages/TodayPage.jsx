@@ -7,6 +7,9 @@ import { base44 } from '@/api/base44Client';
 import AppLayout from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import StudentOrderControl from '@/components/attendance/StudentOrderControl';
+import { useStudentOrder } from '@/hooks/useStudentOrder';
+import { fatherName } from '@/lib/studentOrder';
 import { useTodayBoard } from '@/hooks/useTodayBoard';
 import { isoDate } from '@/lib/parasha';
 import {
@@ -60,13 +63,14 @@ function PointButton({ name, onTap, onHold }) {
   );
 }
 
-function StudentRow({ student, status, points, onCycle, onPoint, onPointMenu }) {
+function StudentRow({ student, label, father, status, points, onCycle, onPoint, onPointMenu }) {
   const current = STATUS[status] || UNMARKED;
   const Icon = current.icon;
   return (
     <li className="flex items-center gap-2 ps-3 pe-2 py-1.5 min-h-[60px]">
       <Link to={`/students/${student.id}`} className="flex-1 min-w-0 min-h-[44px] flex flex-col justify-center select-none">
-        <span className="font-semibold text-[15px] leading-tight truncate">{student.name}</span>
+        <span className="font-semibold text-[15px] leading-tight truncate">{label}</span>
+        {father && <span className="text-xs text-muted-foreground truncate">בן {father}</span>}
         {points ? (
           <span className={cn('text-xs font-medium', points > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400')}>
             היום: <span dir="ltr">{points > 0 ? `+${points}` : `−${Math.abs(points)}`}</span>
@@ -76,13 +80,13 @@ function StudentRow({ student, status, points, onCycle, onPoint, onPointMenu }) 
       <button
         type="button"
         onClick={onCycle}
-        aria-label={`נוכחות של ${student.name}: ${STATUS[status]?.label || 'לא סומן'}. הקשה להחלפה`}
+        aria-label={`נוכחות של ${label}: ${STATUS[status]?.label || 'לא סומן'}. הקשה להחלפה`}
         className={cn('w-[88px] h-11 shrink-0 rounded-full border text-sm font-bold flex items-center justify-center gap-1 transition-colors select-none', current.cls)}
       >
         {Icon && <Icon className="w-4 h-4" aria-hidden="true" />}
         {current.label}
       </button>
-      <PointButton name={student.name} onTap={onPoint} onHold={onPointMenu} />
+      <PointButton name={label} onTap={onPoint} onHold={onPointMenu} />
     </li>
   );
 }
@@ -123,9 +127,10 @@ export default function TodayPage() {
   const statusOf = (id) => attendance.records[id]?.status;
 
   const students = useMemo(
-    () => allStudents.filter((s) => s.is_active !== false).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he')),
+    () => allStudents.filter((s) => s.is_active !== false),
     [allStudents]
   );
+  const order = useStudentOrder(students);
   const counts = countStatuses(students, statusOf);
   const bell = bellStatus(bells, now);
   const loading = isLoading || attendance.isLoading;
@@ -210,11 +215,15 @@ export default function TodayPage() {
               הקשה על הסטטוס מחליפה אותו. + נותן נקודה, ולחיצה ארוכה עליו פותחת בחירת סיבה.
             </p>
 
+            <StudentOrderControl order={order} />
+
             <ul className="bg-card border border-border rounded-2xl divide-y divide-border/60">
-              {students.map((s) => (
+              {order.rows.map(({ student: s, label }) => (
                 <StudentRow
                   key={s.id}
                   student={s}
+                  label={label}
+                  father={order.by === 'father' ? fatherName(s) : ''}
                   status={statusOf(s.id)}
                   points={points[s.id]}
                   onCycle={() => attendance.mark(s.id, { status: nextStatus(statusOf(s.id)) })}

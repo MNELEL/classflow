@@ -89,24 +89,33 @@ export function flushQueue(executors) {
 async function runFlush(executors) {
   let sent = 0;
   let failed = 0;
+  const rejected = new Set();
 
   // קוראים את התור מחדש בכל סיבוב, כדי לכלול גם פעולות שנוספו תוך כדי השליחה.
   for (;;) {
     // סוג בלי executor רשום לא נועל את התור — פשוט מדלגים עליו.
-    const entry = readQueue().find((e) => executors[e.kind]);
+    const entry = readQueue().find((e) => executors[e.kind] && !rejected.has(e.kind));
     if (!entry) break;
     try {
       await executors[entry.kind](entry.payload);
       removeFromQueue(entry.id);
       sent += 1;
-    } catch {
+    } catch (err) {
       failed += 1;
       // משאירים בתור; ניסיון הבא (חיבור חוזר, או flush ידני) ינסה שוב.
-      break; // עוצרים בכשלון ראשון כדי לשמור על סדר — לא לדלג פעולות.
+      if (looksLikeNetworkError(err)) break;
+      // השרת דחה: עוצרים רק את הסוג הזה (כדי לשמור על הסדר בתוכו), והשאר ממשיך.
+      rejected.add(entry.kind);
     }
   }
 
   return { sent, failed };
+}
+
+/** האם השגיאה נראית כמו נפילת רשת (ולא דחייה אמיתית של השרת). */
+export function looksLikeNetworkError(err) {
+  const message = err?.message?.toLowerCase?.() || '';
+  return message.includes('network') || message.includes('fetch') || err?.name === 'TypeError';
 }
 
 export function isOnline() {

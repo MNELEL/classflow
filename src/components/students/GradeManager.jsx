@@ -12,7 +12,8 @@ import { MobileSelect, SelectItem } from '@/components/ui/MobileSelect';
 import { toast } from 'sonner';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { format, parseISO } from 'date-fns';
-import { enqueueWrite, isOnline } from '@/lib/offlineQueue';
+import { sendOrQueue } from '@/lib/offlineExecutors';
+import { usePendingWrites } from '@/hooks/usePendingWrites';
 
 const PERIOD_LABELS = { weekly: 'שבועי', monthly: 'חודשי', exam: 'מבחן', quiz: 'חידון', homework: 'שיעורי בית' };
 
@@ -23,13 +24,20 @@ export default function GradeManager({ student, open, onClose }) {
   const [aiAdvice, setAiAdvice] = useState('');
   const [form, setForm] = useState({ subject: '', test_name: '', score: '', max_score: '100', date: format(new Date(), 'yyyy-MM-dd'), period: 'exam', notes: '' });
 
-  const { data: grades = [] } = useQuery({
+  const { data: savedGrades, isLoading } = useQuery({
     queryKey: ['grades', student?.id],
     queryFn: () => base44.entities.Grade.filter({ student_id: student.id }),
     enabled: !!student?.id && open,
   });
 
+  const pending = usePendingWrites('grade', 'grades');
+  const grades = [
+    ...(savedGrades || []),
+    ...pending.entries.filter((e) => e.payload.student_id === student?.id).map((e) => ({ ...e.payload, id: e.id, isPending: true })),
+  ];
+
   const createMutation = useMutation({
+    networkMode: 'always',
     mutationFn: async (data) => {
       const score = Number(data.score);
       const maxScore = Number(data.max_score) || 100;
@@ -42,35 +50,19 @@ export default function GradeManager({ student, open, onClose }) {
         throw new Error(`ציון לא תקין: ${data.score} (חייב להיות בין 0 ל-${maxScore})`);
       }
       const payload = { ...data, student_id: student.id, score, max_score: maxScore };
-      // בדיקת הטווח למעלה רצה גם בלי רשת, כדי שהמורה יקבל מיד משוב
-      // על קלט שגוי עוד לפני שהוא מנסה לשלוח לשרת; הציון עצמו לא דורש
-      // בדיקת קונפליקט מורכבת (בשונה מנוכחות, אין upsert לפי תאריך/מבחן).
-      if (!isOnline()) {
-        enqueueWrite('grade', payload);
-        return { ...payload, id: `queued-${Date.now()}`, __queued: true };
-      }
-      try {
-        return await base44.entities.Grade.create(payload);
-      } catch (err) {
-        const looksLikeNetworkError = err?.message?.toLowerCase?.().includes('network')
-          || err?.message?.toLowerCase?.().includes('fetch')
-          || err?.name === 'TypeError';
-        if (looksLikeNetworkError) {
-          enqueueWrite('grade', payload);
-          return { ...payload, id: `queued-${Date.now()}`, __queued: true };
-        }
-        throw err;
-      }
+      // בדיקת הטווח למעלה רצה גם בלי רשת, כדי שהמורה יקבל מיד משוב על קלט שגוי.
+      return sendOrQueue('grade', payload);
     },
     onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ['grades'] });
       setShowForm(false);
       setForm({ subject: '', test_name: '', score: '', max_score: '100', date: format(new Date(), 'yyyy-MM-dd'), period: 'exam', notes: '' });
-      toast.success(result?.__queued ? 'ציון נשמר מקומי ויסונכרן כשהחיבור יחזור' : 'ציון נוסף');
+      toast.success(result?.queued ? 'הציון נשמר במכשיר ויישלח כשהחיבור יחזור' : 'ציון נוסף');
     },
   });
 
   const deleteMutation = useMutation({
+    networkMode: 'always',
     mutationFn: (id) => base44.entities.Grade.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['grades'] }); toast.success('ציון נמחק'); },
   });
@@ -168,13 +160,14 @@ ${gradesSummary}
                         <div className="flex items-center gap-2">
                           <Badge variant="outline" className="text-[10px]">{PERIOD_LABELS[g.period] || g.period}</Badge>
                           <span className="font-medium">{g.test_name || 'מבחן'}</span>
+                          {g.isPending && <Badge variant="secondary" className="text-[10px] whitespace-nowrap" title="יישלח כשהחיבור יחזור">ממתין</Badge>}
                           {g.date && <span className="text-[10px] text-muted-foreground">{format(parseISO(g.date), 'dd/MM/yy')}</span>}
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`font-bold ${(g.score / (g.max_score || 100)) >= 0.7 ? 'text-emerald-600' : (g.score / (g.max_score || 100)) >= 0.5 ? 'text-yellow-600' : 'text-red-600'}`}>
                             {g.score}/{g.max_score || 100}
                           </span>
-                          <Button size="icon" variant="ghost" className="h-6 w-6 min-h-[44px] min-w-[44px] text-destructive/60 hover:text-destructive" aria-label="מחק ציון" onClick={() => deleteMutation.mutate(g.id)}>
+                          <Button size="icon" variant="ghost" className="h-6 w-6 min-h-[44px] min-w-[44px] text-destructive/60 hover:text-destructive" aria-label="מחק ציון" onClick={() => (g.isPending ? pending.discard(g.id) : deleteMutation.mutate(g.id))}>
                             <Trash2 className="w-3 h-3" />
                           </Button>
                         </div>
@@ -186,7 +179,7 @@ ${gradesSummary}
             })}
           </Tabs>
         ) : (
-          <p className="text-center text-muted-foreground text-sm py-4">אין ציונים עדיין</p>
+          <p className="text-center text-muted-foreground text-sm py-4">{savedGrades || isLoading ? 'אין ציונים עדיין' : 'הציונים הקודמים לא נטענו. אפשר להוסיף ציון, והוא יישמר במכשיר עד שהחיבור יחזור.'}</p>
         )}
 
         {showForm ? (
@@ -203,7 +196,7 @@ ${gradesSummary}
             </div>
             <Input placeholder="הערות" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
             <div className="flex gap-2">
-              <Button size="sm" className="flex-1" onClick={() => createMutation.mutate(form)} disabled={!form.subject.trim() || !form.score}>שמור</Button>
+              <Button size="sm" className="flex-1" onClick={() => createMutation.mutate(form)} disabled={!form.subject.trim() || !form.score || createMutation.isPending}>שמור</Button>
               <Button size="sm" variant="outline" className="flex-1" onClick={() => setShowForm(false)}>ביטול</Button>
             </div>
           </div>

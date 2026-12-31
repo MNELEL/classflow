@@ -31,3 +31,17 @@ it('keeps failed and unsupported writes, and can run again', async () => {
   expect(await flushQueue({ reward: async () => {} })).toEqual({ sent: 1, failed: 0 });
   expect(queueLength()).toBe(1);
 });
+
+it('a write the server refuses does not hold back other kinds, only later ones of its kind', async () => {
+  const seen = [];
+  enqueueWrite('weekly_plan', { n: 1 });
+  enqueueWrite('weekly_plan', { n: 2 });
+  enqueueWrite('attendance', { n: 3 });
+  const result = await flushQueue({
+    weekly_plan: async () => { throw new Error('Request failed with status code 403'); },
+    attendance: async (p) => { seen.push(p.n); },
+  });
+  expect(result).toEqual({ sent: 1, failed: 1 });
+  expect(seen).toEqual([3]);
+  expect(queueLength()).toBe(2);
+});
