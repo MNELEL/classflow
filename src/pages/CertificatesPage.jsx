@@ -141,7 +141,8 @@ export default function CertificatesPage() {
 
   function stripTransientFields(cert) {
     const { templateData, gradeSummary, class_name, ...rest } = cert;
-    return rest;
+    // The Certificate entity has no 'grades' type; the title and description identify it.
+    return rest.template === 'grades' ? { ...rest, template: 'custom' } : rest;
   }
 
   async function handleSingle(student) {
