@@ -55,8 +55,9 @@ export async function exportAllUserData(user) {
           errors[name] = 'ישות לא זמינה';
           return;
         }
-        data[name] = await entity.filter(filter);
+        data[name] = await readAll(entity, filter);
       } catch (err) {
+        // רשימה חלקית לא נשמרת בשקט: היא מדווחת כשגיאה
         errors[name] = err?.message || 'שגיאה לא ידועה';
         data[name] = [];
       }
@@ -68,6 +69,18 @@ export async function exportAllUserData(user) {
     data,
     errors,
   };
+}
+
+const PAGE_SIZE = 200;
+
+/** קורא את כל הרשומות עמוד אחר עמוד. קריאה אחת בלי מגבלה מחזירה רק חלק מרשימות ארוכות. */
+async function readAll(entity, filter) {
+  const byId = new Map();
+  for (let skip = 0; ; skip += PAGE_SIZE) {
+    const page = await entity.filter(filter, 'created_date', PAGE_SIZE, skip);
+    page.forEach((row) => byId.set(row.id, row));
+    if (page.length < PAGE_SIZE) return [...byId.values()];
+  }
 }
 
 /** מפעיל הורדה של אובייקט JSON בדפדפן, בשם הקובץ הנתון. */
