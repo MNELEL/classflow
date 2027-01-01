@@ -77,7 +77,7 @@ const PAGE_SIZE = 200;
 async function readAll(entity, filter) {
   const byId = new Map();
   for (let skip = 0; ; skip += PAGE_SIZE) {
-    const page = await entity.filter(filter, 'created_date', PAGE_SIZE, skip);
+    const page = await entity.filter(filter, 'id', PAGE_SIZE, skip);
     page.forEach((row) => byId.set(row.id, row));
     if (page.length < PAGE_SIZE) return [...byId.values()];
   }
